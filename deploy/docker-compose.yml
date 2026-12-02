@@ -184,6 +184,7 @@ services:
     environment:
       ASPNETCORE_ENVIRONMENT: Development
       Cors__AllowedOrigins__0: ${FRONTEND_ORIGIN}
+      ServiceCredentials__Inbound: ${INTERNAL_SERVICE_CREDENTIAL}
     depends_on:
       catalog-identity-api:
         condition: service_healthy
