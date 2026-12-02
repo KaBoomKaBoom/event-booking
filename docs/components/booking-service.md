@@ -10,7 +10,7 @@ See [Booking implementation specification](../implementation/08-booking-service.
 
 Created project structure under `src/Services/Booking/` with the same layering as Catalog & Identity: `Domain` (no references), `Application` (references `Domain`), `Infrastructure` (references `Domain`/`Application`/`BuildingBlocks.Contracts`/`BuildingBlocks.Observability`), `Api` (references all three plus `BuildingBlocks.Observability`, hosts the composition root).
 
-`Program.cs` registers controllers (none defined yet), `AddServiceObservability()`/`UseServiceObservability()`, and maps `/health`/`/ready`. No EF Core `DbContext`, no Catalog/Payment internal-REST clients, no reservation-expiry worker, no notification outbox are wired yet (roadmap phase 5/7).
+`Program.cs` registers controllers (none defined yet), `AddServiceObservability()`/`UseServiceObservability()`, `AddInternalServiceCredentials()`/`UseServiceCredentialValidation()` (rejects unauthenticated `/api/internal/*` requests, though no such route exists on Booking yet to protect), and maps `/health`/`/ready`. No EF Core `DbContext`, no Catalog/Payment internal-REST clients, no reservation-expiry worker, no notification outbox are wired yet (roadmap phase 5/7).
 
 `appsettings.json` placeholder keys: `ConnectionStrings:BookingDb`, `RabbitMq:HostName`/`QueueName`, `Reservation:DefaultHoldMinutes` (10)/`MaxTicketsPerUserPerEvent` (6), `ServiceCredentials:Inbound`/`CatalogBaseUrl`/`PaymentBaseUrl`, `Resilience:TimeoutSeconds` (1)/`RetryCount` (2)/`CircuitBreakerFailureThreshold` (5) — values only, Polly policies are not implemented yet.
 
@@ -36,5 +36,6 @@ Only the shared `BuildingBlocks.Observability` wiring is present. The Booking fa
 ## Runtime status and update log
 
 - 2026-12-02 — Skeleton created (roadmap phase 2). No FR/NFR implemented yet.
+- 2026-12-02 — Phase 3: wired the shared service-credential validation middleware ahead of any internal endpoint existing.
 - Known gaps: everything in "Important services" above; the State/Command/Chain of Responsibility/Facade patterns (17-design-patterns.md) have no code yet.
 - Deferred verification: automated testing remains out of scope per [12-testing-and-quality.md](../implementation/12-testing-and-quality.md). The 200-parallel-reservation concurrency scenario cannot be exercised until inventory exists.
