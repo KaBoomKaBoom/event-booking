@@ -5,6 +5,7 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddServiceObservability();
+builder.Services.AddInternalServiceCredentials(builder.Configuration);
 
 // Infrastructure composition (EF Core DbContext, Redis, RabbitMQ notification publisher, internal REST
 // clients, provider adapters) is added here in later implementation phases. See
@@ -18,6 +19,7 @@ if (app.Environment.IsDevelopment())
 }
 
 app.UseServiceObservability();
+app.UseServiceCredentialValidation();
 app.UseHttpsRedirection();
 app.UseAuthorization();
 

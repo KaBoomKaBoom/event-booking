@@ -17,7 +17,7 @@ Created project structure under `src/Services/CatalogIdentity/`:
 
 Dependency direction matches `API -> Application -> Domain`, `Infrastructure -> Application/Domain`, verified by `dotnet build` (zero warnings). No cross-service project reference exists.
 
-`Program.cs` currently only: registers controllers (none defined yet) and OpenAPI, calls `AddServiceObservability()`/`UseServiceObservability()` (correlation ID middleware + health-check registration from `BuildingBlocks.Observability`), and maps `/health` and `/ready`. No authentication, no DbContext, no Redis, no RabbitMQ publisher are wired yet — those are phase 3/4 work.
+`Program.cs` currently: registers controllers (none defined yet) and OpenAPI, calls `AddServiceObservability()`/`UseServiceObservability()` (correlation ID middleware + health-check registration), `AddInternalServiceCredentials()`/`UseServiceCredentialValidation()` (rejects any request under `ServiceCredentials:InternalPathPrefix`, default `/api/internal`, lacking the shared `X-Service-Credential` header — see `BuildingBlocks.Observability` `ServiceCredentials.cs`), and maps `/health`/`/ready`. No authentication, no DbContext, no Redis, no RabbitMQ publisher are wired yet — those are phase 4 work. No `/api/internal/*` route exists yet for this middleware to actually protect; it is in place ahead of the endpoints it will guard.
 
 `appsettings.json` declares configuration keys (empty placeholder values, overridden by Compose environment variables, no secrets committed): `ConnectionStrings:CatalogDb`, `Redis:ConnectionString`, `RabbitMq:HostName`/`QueueName`, `Cookies:SessionLifetimeMinutes` (15)/`RefreshLifetimeDays` (7), `ServiceCredentials:Inbound`/`BookingBaseUrl`, `Cors:AllowedOrigins`.
 
@@ -41,11 +41,13 @@ No business public or internal endpoint exists.
 ## Important services
 
 - `ServiceObservabilityExtensions.AddServiceObservability`/`UseServiceObservability`/`MapServiceHealthEndpoints` (`BuildingBlocks.Observability`) — registers `ICorrelationIdAccessor`, the correlation middleware, and the health-check pipeline. Shared across every service and the gateway.
+- `ServiceCredentialExtensions.AddInternalServiceCredentials`/`UseServiceCredentialValidation` (`BuildingBlocks.Observability`) — binds `ServiceCredentials` configuration and rejects unauthenticated internal-path requests with a 401 Problem response. Shared across the 4 services (not the gateway, which never routes internal paths).
 
 No Catalog-specific application/infrastructure service exists yet.
 
 ## Runtime status and update log
 
 - 2026-12-02 — Skeleton created (roadmap phase 2): project structure, composition root, health/readiness, configuration shape, Dockerfile. No FR/NFR implemented yet; this slice only establishes NFR-20 (layering), NFR-22 (image build), and part of NFR-23 (`/health`, `/ready` exist; correlation propagation exists but has nothing business-specific to correlate yet).
-- Known gaps: no persistence, no authentication, no caching, no notification outbox, no internal REST client, no business endpoint. All deferred to roadmap phase 4.
+- 2026-12-02 — Phase 3: wired the shared service-credential validation middleware ahead of any internal endpoint existing. Partially addresses the service-credential requirement in [04-shared-contracts-and-messaging.md](../implementation/04-shared-contracts-and-messaging.md); has no effect yet since no `/api/internal/*` route exists.
+- Known gaps: no persistence, no authentication, no caching, no notification outbox, no internal REST client usage (the shared `AddInternalRestClient<T>` helper exists in `BuildingBlocks.Observability` but Catalog has nothing to call yet), no business endpoint. All deferred to roadmap phase 4.
 - Deferred verification: automated testing remains out of scope for this project phase per [12-testing-and-quality.md](../implementation/12-testing-and-quality.md).
