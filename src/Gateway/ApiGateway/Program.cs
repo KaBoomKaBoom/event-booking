@@ -1,11 +1,15 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
 using EventBooking.BuildingBlocks.Observability;
+using EventBooking.Gateway.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddServiceObservability();
+builder.Services.AddInternalServiceCredentials(builder.Configuration);
+builder.Services.AddInternalRestClient<ICatalogSessionValidationClient, CatalogSessionValidationClient>(
+    builder.Configuration, "ServiceCredentials:CatalogBaseUrl");
 builder.Services.AddReverseProxy().LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
 
 var rateLimiting = builder.Configuration.GetSection("RateLimiting");
@@ -35,14 +39,15 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 
-// Cookie-authentication validation against Catalog & Identity's session endpoint, coarse route policy
-// enforcement, and Swagger aggregation are added in a later implementation phase (roadmap phase 9).
-// See docs/components/api-gateway.md for current status. The gateway never routes /api/internal/*.
+// Coarse route policy enforcement and Swagger aggregation are added in a later implementation phase
+// (roadmap phase 9). See docs/components/api-gateway.md for current status. The gateway never routes
+// /api/internal/*.
 
 var app = builder.Build();
 
 app.UseServiceObservability();
 app.UseRateLimiter();
+app.UseUserContextForwarding();
 
 app.MapServiceHealthEndpoints();
 app.MapReverseProxy();
