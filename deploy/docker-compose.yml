@@ -82,6 +82,8 @@ services:
       ServiceCredentials__BookingBaseUrl: http://booking-api:8080
       Cors__AllowedOrigins__0: ${FRONTEND_ORIGIN}
       DataProtection__Key: ${COOKIE_DATA_PROTECTION_KEY}
+      Seed__AdminEmail: ${SEED_ADMIN_EMAIL}
+      Seed__AdminPassword: ${SEED_ADMIN_PASSWORD}
     depends_on:
       postgres:
         condition: service_healthy
