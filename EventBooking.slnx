@@ -1,0 +1,67 @@
+<Solution>
+  <Folder Name="/src/" />
+  <Folder Name="/src/BuildingBlocks/" />
+  <Folder Name="/src/BuildingBlocks/Contracts/">
+    <Project Path="src/BuildingBlocks/Contracts/EventBooking.BuildingBlocks.Contracts.csproj" />
+  </Folder>
+  <Folder Name="/src/BuildingBlocks/Observability/">
+    <Project Path="src/BuildingBlocks/Observability/EventBooking.BuildingBlocks.Observability.csproj" />
+  </Folder>
+  <Folder Name="/src/Gateway/" />
+  <Folder Name="/src/Gateway/ApiGateway/">
+    <Project Path="src/Gateway/ApiGateway/EventBooking.Gateway.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/" />
+  <Folder Name="/src/Services/Booking/" />
+  <Folder Name="/src/Services/Booking/Api/">
+    <Project Path="src/Services/Booking/Api/EventBooking.Booking.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Booking/Application/">
+    <Project Path="src/Services/Booking/Application/EventBooking.Booking.Application.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Booking/Domain/">
+    <Project Path="src/Services/Booking/Domain/EventBooking.Booking.Domain.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Booking/Infrastructure/">
+    <Project Path="src/Services/Booking/Infrastructure/EventBooking.Booking.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/CatalogIdentity/" />
+  <Folder Name="/src/Services/CatalogIdentity/Api/">
+    <Project Path="src/Services/CatalogIdentity/Api/EventBooking.CatalogIdentity.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/CatalogIdentity/Application/">
+    <Project Path="src/Services/CatalogIdentity/Application/EventBooking.CatalogIdentity.Application.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/CatalogIdentity/Domain/">
+    <Project Path="src/Services/CatalogIdentity/Domain/EventBooking.CatalogIdentity.Domain.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/CatalogIdentity/Infrastructure/">
+    <Project Path="src/Services/CatalogIdentity/Infrastructure/EventBooking.CatalogIdentity.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/NotificationReporting/" />
+  <Folder Name="/src/Services/NotificationReporting/Api/">
+    <Project Path="src/Services/NotificationReporting/Api/EventBooking.NotificationReporting.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/NotificationReporting/Application/">
+    <Project Path="src/Services/NotificationReporting/Application/EventBooking.NotificationReporting.Application.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/NotificationReporting/Domain/">
+    <Project Path="src/Services/NotificationReporting/Domain/EventBooking.NotificationReporting.Domain.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/NotificationReporting/Infrastructure/">
+    <Project Path="src/Services/NotificationReporting/Infrastructure/EventBooking.NotificationReporting.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Payment/" />
+  <Folder Name="/src/Services/Payment/Api/">
+    <Project Path="src/Services/Payment/Api/EventBooking.Payment.Api.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Payment/Application/">
+    <Project Path="src/Services/Payment/Application/EventBooking.Payment.Application.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Payment/Domain/">
+    <Project Path="src/Services/Payment/Domain/EventBooking.Payment.Domain.csproj" />
+  </Folder>
+  <Folder Name="/src/Services/Payment/Infrastructure/">
+    <Project Path="src/Services/Payment/Infrastructure/EventBooking.Payment.Infrastructure.csproj" />
+  </Folder>
+</Solution>

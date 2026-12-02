@@ -1,0 +1,27 @@
+using EventBooking.BuildingBlocks.Observability;
+
+var builder = WebApplication.CreateBuilder(args);
+
+builder.Services.AddControllers();
+builder.Services.AddOpenApi();
+builder.Services.AddServiceObservability();
+
+// Infrastructure composition (EF Core DbContext, Redis, RabbitMQ notification publisher, internal REST
+// clients, provider adapters) is added here in later implementation phases. See
+// docs/components/catalog-identity-service.md for current status.
+
+var app = builder.Build();
+
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
+app.UseServiceObservability();
+app.UseHttpsRedirection();
+app.UseAuthorization();
+
+app.MapControllers();
+app.MapServiceHealthEndpoints();
+
+app.Run();
