@@ -11,9 +11,9 @@ namespace EventBooking.CatalogIdentity.Api.ExceptionHandling;
 /// Maps Application/Domain exceptions to the shared <see cref="ProblemResponse"/> shape and the status
 /// codes mandated by CLAUDE.md "Security rules" (401/403/404/409 depending on failure kind).
 /// </summary>
-public sealed class CatalogExceptionMiddleware(RequestDelegate next, ICorrelationIdAccessor correlationIdAccessor)
+public sealed class CatalogExceptionMiddleware(RequestDelegate next)
 {
-    public async Task InvokeAsync(HttpContext context)
+    public async Task InvokeAsync(HttpContext context, ICorrelationIdAccessor correlationIdAccessor)
     {
         try
         {

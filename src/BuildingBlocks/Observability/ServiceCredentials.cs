@@ -46,10 +46,9 @@ public sealed class InternalServiceCredentialHandler(IOptions<ServiceCredentialO
 /// </summary>
 public sealed class ServiceCredentialValidationMiddleware(
     RequestDelegate next,
-    IOptions<ServiceCredentialOptions> options,
-    ICorrelationIdAccessor correlationIdAccessor)
+    IOptions<ServiceCredentialOptions> options)
 {
-    public async Task InvokeAsync(HttpContext context)
+    public async Task InvokeAsync(HttpContext context, ICorrelationIdAccessor correlationIdAccessor)
     {
         var requiresCredential = context.Request.Path.StartsWithSegments(options.Value.InternalPathPrefix);
         if (!requiresCredential)

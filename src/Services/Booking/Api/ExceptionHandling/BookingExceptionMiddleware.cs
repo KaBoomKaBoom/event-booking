@@ -8,9 +8,9 @@ using Microsoft.AspNetCore.Http;
 namespace EventBooking.Booking.Api.ExceptionHandling;
 
 /// <summary>Maps Application/Domain exceptions to the shared ProblemResponse shape (CLAUDE.md "Security rules").</summary>
-public sealed class BookingExceptionMiddleware(RequestDelegate next, ICorrelationIdAccessor correlationIdAccessor)
+public sealed class BookingExceptionMiddleware(RequestDelegate next)
 {
-    public async Task InvokeAsync(HttpContext context)
+    public async Task InvokeAsync(HttpContext context, ICorrelationIdAccessor correlationIdAccessor)
     {
         try
         {
