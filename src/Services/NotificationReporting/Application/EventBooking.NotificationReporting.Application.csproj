@@ -2,6 +2,11 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Domain\EventBooking.NotificationReporting.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Contracts\EventBooking.BuildingBlocks.Contracts.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Extensions.Logging.Abstractions" Version="10.0.0" />
   </ItemGroup>
 
   <PropertyGroup>
