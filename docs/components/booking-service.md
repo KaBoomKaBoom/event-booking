@@ -1,41 +1,96 @@
 # Booking Service
 
-> **Status:** Repository skeleton only (roadmap phase 2). No business logic, entities, migrations, or endpoints exist yet. Update this document in the same change set as every Booking implementation change.
+> **Status:** Phase 4 vertical slice implemented — reservation, atomic inventory hold, Payment-orchestrated saga, QR ticket issuance, cancellation/refund, ticket scan, reservation-expiry worker, and the four required design patterns (State, Command, Chain of Responsibility, Facade). Update this document in the same change set as every further Booking implementation change.
 
 ## Authoritative specification
 
-See [Booking implementation specification](../implementation/08-booking-service.md), [component documentation standard](../implementation/18-component-documentation-standard.md), and [shared REST contracts](../implementation/04-shared-contracts-and-messaging.md).
+See [Booking implementation specification](../implementation/08-booking-service.md), [component documentation standard](../implementation/18-component-documentation-standard.md), [shared REST contracts](../implementation/04-shared-contracts-and-messaging.md), and [design patterns](../implementation/17-design-patterns.md).
 
 ## Architecture and ownership
 
-Created project structure under `src/Services/Booking/` with the same layering as Catalog & Identity: `Domain` (no references), `Application` (references `Domain`), `Infrastructure` (references `Domain`/`Application`/`BuildingBlocks.Contracts`/`BuildingBlocks.Observability`), `Api` (references all three plus `BuildingBlocks.Observability`, hosts the composition root).
+`src/Services/Booking/` follows the same hexagonal layering as Catalog & Identity and Payment:
 
-`Program.cs` registers controllers (none defined yet), `AddServiceObservability()`/`UseServiceObservability()`, `AddInternalServiceCredentials()`/`UseServiceCredentialValidation()` (rejects unauthenticated `/api/internal/*` requests, though no such route exists on Booking yet to protect), and maps `/health`/`/ready`. No EF Core `DbContext`, no Catalog/Payment internal-REST clients, no reservation-expiry worker, no notification outbox are wired yet (roadmap phase 5/7).
+- `Domain` — no framework references. `Inventory/InventoryBucket`, `Bookings/{BookingOrder, BookingItem, Ticket, BookingStatus, TicketStatus, BookingState}`, `Bookings/Validation/{ReservationContext, ReservationValidationHandler}`.
+- `Application` — `Abstractions` (ports: `IBookingRepository`, `IInventoryRepository`, `ICatalogEventClient`, `ICatalogUserClient`, `IPaymentClient`, `INotificationOutboxWriter`, `IQrCodeGenerator`, `IReservationConfiguration`, `IUnitOfWork`, `IClock`), `Bookings/Saga` (Command pattern steps), `Bookings/BookingFacade.cs` (Facade), `Common/ApplicationExceptions.cs`.
+- `Infrastructure` — EF Core (`BookingDbContext`, `EfBookingRepository`, `EfInventoryRepository`, `EfUnitOfWork`), internal REST clients (`CatalogEventClient`, `CatalogUserClient`, `PaymentClient`, all registered via the shared `AddInternalRestClient` — correlation propagation, service credentials, Polly: 1s timeout / 2 retries / breaker after 5 failures), RabbitMQ notification outbox writer + publisher, `GuidQrCodeGenerator`, `ReservationExpiryWorker`.
+- `Api` — `BookingsController`, `TicketsController`, `BookingExceptionMiddleware`, forwarded-identity authentication (via the shared `EventBooking.BuildingBlocks.Observability.ForwardedIdentityAuthenticationHandler`), composition root.
 
-`appsettings.json` placeholder keys: `ConnectionStrings:BookingDb`, `RabbitMq:HostName`/`QueueName`, `Reservation:DefaultHoldMinutes` (10)/`MaxTicketsPerUserPerEvent` (6), `ServiceCredentials:Inbound`/`CatalogBaseUrl`/`PaymentBaseUrl`, `Resilience:TimeoutSeconds` (1)/`RetryCount` (2)/`CircuitBreakerFailureThreshold` (5) — values only, Polly policies are not implemented yet.
+The aggregate root is named `BookingOrder`, not `Booking`, because the service's own root namespace is `EventBooking.Booking` — a type named `Booking` referenced unqualified from any `EventBooking.Booking.*` namespace produces `CS0118` ("is a namespace but is used like a type"); the same issue was hit and fixed in Payment (`PaymentTransaction`). Named proactively here to avoid repeating the fix.
 
-`Dockerfile`: multi-stage, `mcr.microsoft.com/dotnet/sdk:10.0` build / `mcr.microsoft.com/dotnet/aspnet:10.0` runtime with `curl`, non-root `appuser`, context is the repository root.
+### Caller identity
+
+The Gateway validates the session cookie against Catalog's `POST /api/internal/sessions/validate` and forwards trusted `X-Authenticated-User-Id`/`X-Authenticated-User-Role`/`X-Authenticated-User-Status` headers (see `docs/components/api-gateway.md`). `ForwardedIdentityAuthenticationHandler` (shared in `BuildingBlocks.Observability` so Payment and Notification & Reporting can reuse it) turns those headers into a `ClaimsPrincipal`; it does **not** re-validate the session itself — the deployed Compose network means only the Gateway can reach Booking, so header presence is the trust boundary. Booking still independently rechecks ownership (`booking.UserId == CallerUserId`) and role (`TicketsController` requires `Organizer` or `Administrator`) per CLAUDE.md "Gateway authentication does not replace service-level authorization".
+
+### Lazy inventory-bucket seeding (derived decision)
+
+There is no event-driven channel for ticket-type creation (RabbitMQ is notification-only; Catalog→Booking has no REST push direction), so `InventoryBucket` rows are get-or-created lazily, in `BookingFacade.ReserveAsync`, from Catalog's REST-exposed `TicketType.Quantity` the first time a reservation is attempted against that ticket type. This is a derived/proposed decision, not source-defined; numbered-seat inventory is deferred (general-admission buckets only in this slice).
+
+### Refund-policy division of responsibility
+
+Per [16-open-questions-and-assumptions.md](../implementation/16-open-questions-and-assumptions.md): Payment owns refund *execution*, Booking chooses the refund *policy* from event timing. `BookingFacade.ResolveRefundPolicyAsync` uses Catalog's `CatalogEventDto.StartsAt` with hardcoded thresholds — **proposed defaults, not approved**: ≥7 days before the event → `Full`; ≥1 day → `Partial`; otherwise → `None`. Payment's own `IRefundPolicy` strategies compute the resulting amount.
+
+### Expiry-as-cancellation notification mapping (derived decision)
+
+CLAUDE.md's fixed notification-message list for Booking is `TicketIssued`/`BookingCancelled`/`PaymentFailed`/`RefundCompleted` — there is no dedicated "reservation expired" message type. `ReservationExpiryWorker` maps expiry onto `BookingCancelled` with `Reason: "reservation_expired"` and `RefundRequired: false`. Documented here as a derived decision rather than silently invented.
 
 ## Entity definitions
 
-None implemented yet. Planned entities (`InventoryUnits`/`InventoryBuckets`, `Bookings`, `BookingItems`, `Tickets`, `SagaStates`, `NotificationOutbox`, REST idempotency records) are specified in [08-booking-service.md](../implementation/08-booking-service.md); no EF Core types or migrations exist.
+| Entity | Table | Key fields |
+|---|---|---|
+| `InventoryBucket` | `inventory_buckets` | `EventId`, `TicketTypeId` (unique together), `TotalQuantity`, `HeldQuantity`, `SoldQuantity`, `Version` (EF concurrency token — optimistic lock on `Hold`/`ReleaseHeld`/`ConfirmHold`/`ReleaseSold`) |
+| `BookingOrder` | `bookings` | `Id`, `UserId`, `EventId`, `Status` (`Reserved`/`Paid`/`Issued`/`Used`/`Expired`/`Cancelled`/`Refunded`), `PaymentStatus`, `QuoteId`, `PaymentId`, `Total` (complex `Money`, nullable), `ExpiresAt`, `Version` (concurrency token) |
+| `BookingItem` | `booking_items` | `Id`, `BookingId` (FK, fixed up by `BookingOrder.CreateReserved` once the booking's own `Id` is generated — items are built before the booking exists), `TicketTypeId`, `Quantity`, `UnitPrice` (complex `Money`) |
+| `Ticket` | `tickets` | `Id`, `BookingId` (FK), `TicketTypeId`, `QrCode` (unique index — real relational row, not JSON, because `POST /api/tickets/{code}/scan` must look the ticket up directly across all bookings), `Status` (`Issued`/`Used`/`Cancelled`), `IssuedAt`, `ScannedAt` |
+| `NotificationOutboxRow` | `notification_outbox` | Same shape as Catalog & Identity's outbox (`MessageType`, `Version`, `PayloadJson`, `PublishedAt`, `Attempts`, `LastError`) |
+
+`BookingItem`/`Ticket` are real EF child tables (not JSON columns, unlike Payment's `Quote.Lines`/`Breakdown`) because `Ticket` needs direct cross-booking lookup by `QrCode`.
 
 ## API endpoint reference
 
-| Method/path | Classification | Behavior |
+All routes below sit behind the Gateway at `/api/bookings/*` and `/api/tickets/*` (already proxied in `src/Gateway/ApiGateway/appsettings.json`); callers authenticate via the Gateway-forwarded identity headers.
+
+| Method/path | Auth | Request | Success | Error cases |
+|---|---|---|---|---|
+| `POST /api/bookings` | Any authenticated user | `{ eventId, items: [{ ticketTypeId, quantity }], promoCode? }` | `200 { bookingId, status, expiresAt }` | `400` malformed promo code / event not published / unknown ticket type for event; `404` event or user not found; `409` insufficient availability or per-user limit exceeded (CLAUDE.md "validation errors are 400; insufficient inventory... are 409") |
+| `POST /api/bookings/{id}/pay` | Owner only | `{ providerFamily, providerToken, idempotencyKey }` | `200 { bookingId, status, failureReasonCode? }` (`failureReasonCode` present and status `Cancelled` on a declined charge) | `403` not the owner; `404` booking not found; `409` booking not `Reserved` or the hold already expired; `503` Payment unavailable (quote/charge REST failure) |
+| `GET /api/bookings/mine` | Any authenticated user | query `page`, `pageSize` | `200 [{ bookingId, eventId, status, total?, currency?, expiresAt }]` | — |
+| `GET /api/bookings/{id}` | Owner or Administrator | — | `200` full detail incl. tickets | `403` not owner/admin; `404` not found |
+| `POST /api/bookings/{id}/cancel` | Owner or Administrator | `{ reason }` | `200 { bookingId, status }` | `403` not owner/admin; `404` not found; `409` booking not `Reserved`/`Issued` |
+| `POST /api/tickets/{code}/scan` | `Organizer` or `Administrator` role | — | `200 { ticketId, bookingId, status }` | `403` wrong role; `404` ticket not found; `409` ticket already used/cancelled (scan succeeds only once, CLAUDE.md) |
+| `GET /health`, `GET /ready` | none | — | liveness/readiness | — |
+
+No internal (`/api/internal/*`) endpoints are exposed by Booking in this slice — it is only an internal-REST *caller* (to Catalog and Payment), never a callee.
+
+## Important services and collaborators
+
+- **`BookingFacade`** (Facade pattern) — the sole entry point for controllers: `ReserveAsync`, `ConfirmPaymentAsync`, `CancelAsync`, `ScanTicketAsync`, plus read-only `GetDetailAsync`/`GetMineAsync`. Hides the Chain of Responsibility, inventory locking, the booking State machine, the Command-pattern saga invoker, and the notification outbox behind those four saga operations.
+- **State** — `IBookingState`/`BookingStateRegistry`: seven concrete states, each declaring which transitions are legal; `BookingOrder` never inspects `Status` directly to decide legality, it always asks the registry.
+- **Command** — `IBookingSagaCommand`/`BookingCommandInvoker`: `QuoteCommand` → `ChargeCommand` → (`IssueTicketsCommand` | `ReleaseInventoryCommand`). The invoker keeps an execution history and compensates (reverse-order `UndoAsync`) only on an *unexpected* exception; the normal success/decline saga branch is decided explicitly by the Facade from each step's result, not by throwing.
+- **Chain of Responsibility** — `ReservationValidationHandler`: `PublishedEventHandler` → `AvailabilityHandler` → `UserStatusHandler` → `PerUserLimitHandler` → `PromoCodeHandler`, fixed order per spec. Lives in `Domain` (no I/O); the Application layer fetches everything the chain needs up front.
+- **`ReservationExpiryWorker`** (`BackgroundService`, 5s poll) — claims `Reserved` bookings past `ExpiresAt`, releases only their held inventory, transitions to `Expired`, enqueues a `BookingCancelled` notification. Keeps well inside the "release within 30 seconds of TTL" quality gate even at the 10-minute default hold.
+- **`RabbitMqNotificationOutboxPublisher`** — same outbox-drain pattern as Catalog & Identity: durable messages, publisher confirms, bounded attempts, no DLX configured yet (documented gap, shared with Catalog).
+- **`CatalogEventClient`/`CatalogUserClient`/`PaymentClient`** — internal REST via `AddInternalRestClient` (correlation ID propagation, service-credential header, Polly: 1s timeout, 2 retries, breaker after 5 consecutive failures).
+
+## Configuration
+
+| Key | Purpose | Default |
 |---|---|---|
-| `GET /health` | operational | Liveness only. |
-| `GET /ready` | operational | Currently equivalent to healthy; no readiness-tagged checks registered yet. |
+| `ConnectionStrings:BookingDb` | Npgsql connection string | injected by Compose |
+| `Reservation:DefaultHoldMinutes` | Reservation hold TTL | 10 |
+| `Reservation:MaxTicketsPerUserPerEvent` | Per-user per-event ticket cap | 6 |
+| `RabbitMq:HostName`/`UserName`/`Password`/`QueueName` | Notification outbox publisher | injected by Compose; queue `platform.notifications.v1` |
+| `ServiceCredentials:Inbound` | Shared secret Booking would require from callers (unused — no internal endpoints exposed yet) | injected by Compose |
+| `ServiceCredentials:CatalogBaseUrl`/`PaymentBaseUrl` | Internal REST destinations | `http://catalog-identity-api:8080` / `http://payment-api:8080` (Compose) |
 
-No business endpoint (`/api/bookings/*`, `/api/tickets/*`, internal availability/cancellation endpoints) exists yet.
+## Requirement coverage
 
-## Important services
+Implements, in this slice: FR-level reservation/saga behavior described in 08-booking-service.md steps 1–9 (validate → hold → Reserved → quote → charge → Paid/issue or release/compensate → Cancelled/refund path → scan-once tickets); the `Reserved`/`Paid`/`Issued`/`Used`/`Expired`/`Cancelled`/`Refunded` state machine with invalid-transition rejection; the 6-ticket-per-user-per-event default and 10-minute hold default (NFR money/consistency rules); zero-oversell optimistic concurrency via `InventoryBucket.Version`; correlation-ID propagation on every outbound REST call and notification message; the State/Command/Chain of Responsibility/Facade design patterns as real runtime behavior (17-design-patterns.md).
 
-Only the shared `BuildingBlocks.Observability` wiring is present. The Booking facade, validation chain, state/command objects, inventory transaction service, Catalog/Payment REST clients, expiry worker, QR service, and notification outbox publisher are not implemented.
+## Known gaps / deferred verification
 
-## Runtime status and update log
-
-- 2026-12-02 — Skeleton created (roadmap phase 2). No FR/NFR implemented yet.
-- 2026-12-02 — Phase 3: wired the shared service-credential validation middleware ahead of any internal endpoint existing.
-- Known gaps: everything in "Important services" above; the State/Command/Chain of Responsibility/Facade patterns (17-design-patterns.md) have no code yet.
-- Deferred verification: automated testing remains out of scope per [12-testing-and-quality.md](../implementation/12-testing-and-quality.md). The 200-parallel-reservation concurrency scenario cannot be exercised until inventory exists.
+- **Concurrency load test** (200 parallel requests against 50 units → exactly 50 successes, zero oversell) has not been executed — EF's optimistic-concurrency retry loop (bounded at 3 attempts in `BookingFacade.ReserveAsync`) is implemented and reasoned through, not load-tested, per CLAUDE.md's "manual implementation review only" phase.
+- **Numbered seating** is not implemented — only general-admission `InventoryBucket` quantities.
+- **No RabbitMQ dead-letter exchange** — exhausted outbox rows are left unpublished with `LastError` recorded, same documented gap as Catalog & Identity.
+- **Refund-policy thresholds** (7-day/1-day) are a proposed default, not an approved decision — flagged for confirmation if a stricter policy is required.
+- **`GET /api/bookings/{id}` and `GET /api/bookings/mine`** are not part of the spec's named Facade operations (Reserve/Cancel/Scan/ConfirmPayment); added to the same `BookingFacade` as read-only convenience methods rather than a second entry point, since they share the same repository dependency.
+- Automated test coverage is out of scope per project-phase decision; no test project exists.
