@@ -6,9 +6,9 @@ using Microsoft.AspNetCore.Http;
 
 namespace EventBooking.NotificationReporting.Api.ExceptionHandling;
 
-public sealed class NotificationExceptionMiddleware(RequestDelegate next, ICorrelationIdAccessor correlationIdAccessor)
+public sealed class NotificationExceptionMiddleware(RequestDelegate next)
 {
-    public async Task InvokeAsync(HttpContext context)
+    public async Task InvokeAsync(HttpContext context, ICorrelationIdAccessor correlationIdAccessor)
     {
         try
         {

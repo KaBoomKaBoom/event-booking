@@ -1,0 +1,22 @@
+# Keeps host-built artifacts (which embed absolute Windows NuGet paths, e.g. obj/*.nuget.g.props)
+# out of the Docker build context — otherwise COPY'ing them into the Linux build stage breaks
+# `dotnet restore`/`dotnet publish` with "Unable to find fallback package folder ...".
+**/bin/
+**/obj/
+
+.git/
+.github/
+.vs/
+.vscode/
+.idea/
+.local/
+
+**/node_modules/
+**/dist/
+**/build/
+
+.env
+.env.*
+!.env.example
+
+docs/
