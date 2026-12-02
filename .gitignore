@@ -1,23 +1,6 @@
 # Local Claude setup and agent overrides
 .local/
 
-# Claude instructions and documentation
-CLAUDE.md
-claude.md
-*.md
-docs/
-**/docs/
-*.doc
-*.docx
-*.pdf
-*.rtf
-*.odt
-*.xls
-*.xlsx
-*.ppt
-*.pptx
-*.png
-
 # Environment and secrets
 .env
 .env.*
