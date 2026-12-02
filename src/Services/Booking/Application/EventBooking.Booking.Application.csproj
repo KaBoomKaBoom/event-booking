@@ -2,6 +2,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Domain\EventBooking.Booking.Domain.csproj" />
+    <ProjectReference Include="..\..\..\BuildingBlocks\Contracts\EventBooking.BuildingBlocks.Contracts.csproj" />
   </ItemGroup>
 
   <PropertyGroup>
