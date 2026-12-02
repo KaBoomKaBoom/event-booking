@@ -1,36 +1,79 @@
 import { useState } from "react";
+import { useNavigate, Link, useLocation } from "react-router-dom";
+import { apiClient, ApiError } from "../../api/client";
+import type { LoginResponse } from "../../api/types";
 import { requireEmail, requireNonEmpty } from "../../validation/fieldRules";
+import { useSession } from "../../state/session";
+import { ErrorState } from "../../components/RequestState";
 
-// Placeholder login page. Submits to POST /api/auth/login in a later implementation phase; the
-// session/refresh cookies are set by the server and are never read by this component.
+// FR-01/FR-02: cookie-only login. The session/refresh cookies are set by the server and are never
+// read by this component; only the (non-secret) userId/role in the response body is kept client-side,
+// and purely for UI shaping (docs/implementation/05-frontend-specification.md "Session and security").
 export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState<string | null>(null);
+  const [fieldError, setFieldError] = useState<string | null>(null);
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const { setSession } = useSession();
+  const navigate = useNavigate();
+  const location = useLocation();
 
-  function handleSubmit(formEvent: React.FormEvent) {
+  async function handleSubmit(formEvent: React.FormEvent) {
     formEvent.preventDefault();
-    setError(requireEmail(email) ?? requireNonEmpty(password, "Password"));
+    const validationError = requireEmail(email) ?? requireNonEmpty(password, "Password");
+    setFieldError(validationError);
+    if (validationError) return;
+
+    setServerError(null);
+    setSubmitting(true);
+    try {
+      const result = await apiClient.post<LoginResponse>("/auth/login", { email, password });
+      setSession(result);
+      const redirectTo = (location.state as { from?: string } | null)?.from ?? "/";
+      navigate(redirectTo, { replace: true });
+    } catch (error) {
+      setServerError(
+        error instanceof ApiError ? error.problem.detail || error.problem.title : "Login failed. Try again.",
+      );
+    } finally {
+      setSubmitting(false);
+    }
   }
 
   return (
     <section aria-labelledby="login-heading">
       <h1 id="login-heading">Log in</h1>
       <form onSubmit={handleSubmit}>
-        <label htmlFor="email">Email</label>
-        <input id="email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <label htmlFor="password">Password</label>
-        <input
-          id="password"
-          type="password"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-        />
-        {error && <p role="alert">{error}</p>}
-        <button type="submit" disabled>
-          Log in (not implemented yet)
+        <div>
+          <label htmlFor="email">Email</label>
+          <input
+            id="email"
+            type="email"
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        </div>
+        <div>
+          <label htmlFor="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
+        </div>
+        {fieldError && <p role="alert">{fieldError}</p>}
+        {serverError && <ErrorState message={serverError} />}
+        <button type="submit" disabled={submitting}>
+          {submitting ? "Logging in…" : "Log in"}
         </button>
       </form>
+      <p>
+        No account? <Link to="/register">Register</Link>
+      </p>
     </section>
   );
 }

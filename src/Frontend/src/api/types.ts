@@ -1,6 +1,6 @@
-// Shared API model types. Mirrors the RFC 7807-style problem response and conventions defined in
-// docs/implementation/03-solution-structure-and-conventions.md and 06-api-gateway-specification.md.
-// These are DTO shapes only; the frontend never receives or infers persistence-model fields.
+// Shared API model types, mirroring the actual JSON shapes returned by the Gateway-proxied services
+// (ASP.NET Core's default camelCase System.Text.Json naming). These are DTO shapes only; the frontend
+// never receives or infers persistence-model fields.
 
 export interface ProblemResponse {
   type: string;
@@ -19,9 +19,15 @@ export interface PagedResult<TItem> {
   totalCount: number;
 }
 
-export interface Money {
-  amount: number;
-  currency: string;
+export type ClientRole = "Attendee" | "Organizer" | "Administrator";
+
+export interface LoginResponse {
+  userId: string;
+  role: ClientRole;
+}
+
+export interface RegisterResponse {
+  userId: string;
 }
 
 // Booking status mirrors docs/implementation/08-booking-service.md FR-15 state machine.
@@ -35,42 +41,96 @@ export type BookingStatus =
   | "Refunded";
 
 export interface EventSummary {
-  id: string;
+  eventId: string;
   title: string;
-  category: string;
+  venue: string;
   city: string;
+  category: string;
   startsAt: string;
   endsAt: string;
+  minPrice: number | null;
+  maxPrice: number | null;
+  currency: string | null;
 }
 
 export interface TicketTypeSummary {
-  id: string;
+  ticketTypeId: string;
   name: string;
-  price: Money;
-  availableQuantity: number | null;
+  price: number;
+  currency: string;
+  quantity: number;
+  salesStart: string;
+  salesEnd: string;
 }
 
-export interface EventDetail extends EventSummary {
+export interface EventDetail {
+  eventId: string;
+  ownerId: string;
+  status: string;
+  title: string;
   description: string;
   venue: string;
+  startsAt: string;
+  endsAt: string;
+  category: string;
+  city: string;
+  admissionMode: string;
   ticketTypes: TicketTypeSummary[];
 }
 
-export interface BookingSummary {
-  id: string;
-  eventId: string;
+export interface ReserveItem {
+  ticketTypeId: string;
+  quantity: number;
+}
+
+export interface ReserveResponse {
+  bookingId: string;
   status: BookingStatus;
   /** Server-authoritative reservation expiry; the client never extends it locally. */
-  expiresAt: string | null;
-  total: Money;
+  expiresAt: string;
+}
+
+export interface PayResponse {
+  bookingId: string;
+  status: BookingStatus;
+  failureReasonCode: string | null;
+}
+
+export interface BookingSummary {
+  bookingId: string;
+  eventId: string;
+  status: BookingStatus;
+  total: number | null;
+  currency: string | null;
+  /** Server-authoritative reservation expiry; the client never extends it locally. */
+  expiresAt: string;
 }
 
 export interface TicketSummary {
-  id: string;
-  bookingId: string;
+  ticketId: string;
   ticketTypeId: string;
+  /** Opaque code also used as the accessible non-QR fallback display string. */
   qrCode: string;
-  /** Non-QR fallback for accessible display and manual verification. */
-  fallbackCode: string;
   status: "Issued" | "Used";
+}
+
+export interface BookingDetail {
+  bookingId: string;
+  eventId: string;
+  status: BookingStatus;
+  paymentStatus: string;
+  total: number | null;
+  currency: string | null;
+  expiresAt: string;
+  tickets: TicketSummary[];
+}
+
+export interface CancelResponse {
+  bookingId: string;
+  status: BookingStatus;
+}
+
+export interface PaymentMethod {
+  family: string;
+  displayName: string;
 }
