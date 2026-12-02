@@ -10,7 +10,7 @@ See [Notification & Reporting implementation specification](../implementation/10
 
 Created project structure under `src/Services/NotificationReporting/` with the same layering as the other services: `Domain` (no references), `Application` (references `Domain`), `Infrastructure` (references `Domain`/`Application`/`BuildingBlocks.Contracts`/`BuildingBlocks.Observability`), `Api` (composition root).
 
-`Program.cs` registers controllers (none defined yet), `AddServiceObservability()`/`UseServiceObservability()`, and maps `/health`/`/ready`. No EF Core `DbContext`, no RabbitMQ consumer, no simulated email/SMS/push providers, no Catalog/Booking/Payment internal-REST clients, no report exporters are wired yet (roadmap phase 8).
+`Program.cs` registers controllers (none defined yet), `AddServiceObservability()`/`UseServiceObservability()`, `AddInternalServiceCredentials()`/`UseServiceCredentialValidation()` (rejects unauthenticated `/api/internal/*` requests, though no such route exists on this service yet to protect), and maps `/health`/`/ready`. No EF Core `DbContext`, no RabbitMQ consumer, no simulated email/SMS/push providers, no Catalog/Booking/Payment internal-REST clients, no report exporters are wired yet (roadmap phase 8).
 
 `appsettings.json` placeholder keys: `ConnectionStrings:NotificationDb`, `RabbitMq:HostName`/`QueueName`, `ServiceCredentials:Inbound`/`CatalogBaseUrl`/`BookingBaseUrl`/`PaymentBaseUrl`, `Reminders:HoursBeforeEvent` (24).
 
@@ -36,5 +36,6 @@ Only the shared `BuildingBlocks.Observability` wiring is present. The RabbitMQ c
 ## Runtime status and update log
 
 - 2026-12-02 — Skeleton created (roadmap phase 2). No FR/NFR implemented yet.
+- 2026-12-02 — Phase 3: wired the shared service-credential validation middleware ahead of any internal endpoint existing.
 - Known gaps: everything in "Important services" above.
 - Deferred verification: automated testing remains out of scope per [12-testing-and-quality.md](../implementation/12-testing-and-quality.md). Duplicate-delivery and restart-drain scenarios cannot be exercised until the consumer exists.
