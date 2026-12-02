@@ -1,53 +1,129 @@
 # Catalog & Identity Service
 
-> **Status:** Repository skeleton only (roadmap phase 2). No business logic, entities, migrations, or endpoints exist yet. Update this document in the same change set as every Catalog & Identity implementation change.
+> **Status:** Roadmap phase 4 vertical slice implemented: registration/login/refresh/logout, organizer event CRUD + publish/cancel/clone, festivals, organizer approval, EF Core persistence with migrations, Redis cache-aside, RabbitMQ notification outbox publisher. Not yet implemented: profile/preferences endpoints (FR-04), a browsable pending-organizer-requests admin view, numbered-seat inventory (owned by Booking, not Catalog), and any internal REST call to Booking (Booking has no endpoint yet to receive one). **Docker Compose health verification remains deferred at user request** — everything below is verified by `dotnet build` (0 warnings) and `dotnet ef migrations add` (validates the full EF model) only, not by running the stack.
 
 ## Authoritative specification
 
-See [Catalog & Identity implementation specification](../implementation/07-catalog-identity-service.md), [component documentation standard](../implementation/18-component-documentation-standard.md), and [shared REST contracts](../implementation/04-shared-contracts-and-messaging.md).
+See [Catalog & Identity implementation specification](../implementation/07-catalog-identity-service.md), [component documentation standard](../implementation/18-component-documentation-standard.md), [shared REST contracts](../implementation/04-shared-contracts-and-messaging.md), and [design patterns](../implementation/17-design-patterns.md).
 
 ## Architecture and ownership
 
-Created project structure under `src/Services/CatalogIdentity/`:
+`src/Services/CatalogIdentity/`, hexagonal layering, dependency direction `Api -> Application -> Domain`, `Infrastructure -> Application/Domain` (verified: `dotnet build EventBooking.slnx` succeeds with 0 warnings; no cross-service project reference exists).
 
-- `Domain/EventBooking.CatalogIdentity.Domain.csproj` — class library, no project references, no framework references. Empty; will hold `User`, `Event`, `TicketType`, `Festival` aggregates and invariants (phase 4).
-- `Application/EventBooking.CatalogIdentity.Application.csproj` — class library, references `Domain` only. Empty; will hold commands/queries/ports.
-- `Infrastructure/EventBooking.CatalogIdentity.Infrastructure.csproj` — class library, references `Domain`, `Application`, and `BuildingBlocks.Contracts`/`BuildingBlocks.Observability`. Empty; will hold the EF Core `DbContext`, Redis cache-aside adapter, RabbitMQ notification publisher, and the Booking internal-REST client.
-- `Api/EventBooking.CatalogIdentity.Api.csproj` — ASP.NET Core Web API (`Microsoft.NET.Sdk.Web`), references `Application`, `Domain`, `Infrastructure`, `BuildingBlocks.Observability`. Composition root is `Program.cs`.
+- **Domain** (`Domain.csproj`, no framework/infra references): `Users/` (`User`, `Session`, `RefreshToken`, `UserRole`, `UserStatus`), `Events/` (`Event`, `TicketType`, `EventStatus`, `AdmissionMode`, `EventBuilder`/`IEventBuilder`/`EventDirector`, `IPrototype<T>`, `EventComponent`, `SingleEvent`), `Festivals/` (`Festival`), `Common/` (`Money`, domain exceptions).
+- **Application**: `Abstractions/` (ports: `IUserRepository`, `ISessionRepository`, `IRefreshTokenRepository`, `IEventRepository`, `IFestivalRepository`, `IPasswordHasher`, `IOpaqueTokenGenerator`, `IClock`, `IUnitOfWork`, `INotificationOutboxWriter`), `Users/Commands/`, `Events/Commands/`, `Events/Queries/`, `Festivals/Commands/`, `Common/` (application exceptions, `AuthPolicy`).
+- **Infrastructure**: `Persistence/` (`CatalogDbContext`, design-time factory, migrations, `CatalogDataSeeder`), `Repositories/` (`EfUserRepository`, `EfSessionRepository`, `EfRefreshTokenRepository`, `EfEventRepository`, `AuthorizingEventRepositoryProxy`, `EfFestivalRepository`), `Caching/` (`CachingEventRepositoryProxy`, cache DTOs), `Security/` (`Pbkdf2PasswordHasher`, `OpaqueTokenGenerator`, `SystemClock`), `Notifications/` (`EfNotificationOutboxWriter`, `RabbitMqNotificationOutboxPublisher`, `RabbitMqOptions`), `Auth/` (`SessionCookieAuthenticationHandler`, `CsrfProtectionMiddleware`).
+- **Api**: `Controllers/` (`AuthController`, `EventsController`, `FestivalsController`, `AdminController`), `Contracts/` (HTTP request/response DTOs, distinct from Application DTOs and EF entities; `AuthCookieWriter`), `ExceptionHandling/` (`CatalogExceptionMiddleware`). Composition root is `Program.cs`.
 
-Dependency direction matches `API -> Application -> Domain`, `Infrastructure -> Application/Domain`, verified by `dotnet build` (zero warnings). No cross-service project reference exists.
-
-`Program.cs` currently: registers controllers (none defined yet) and OpenAPI, calls `AddServiceObservability()`/`UseServiceObservability()` (correlation ID middleware + health-check registration), `AddInternalServiceCredentials()`/`UseServiceCredentialValidation()` (rejects any request under `ServiceCredentials:InternalPathPrefix`, default `/api/internal`, lacking the shared `X-Service-Credential` header — see `BuildingBlocks.Observability` `ServiceCredentials.cs`), and maps `/health`/`/ready`. No authentication, no DbContext, no Redis, no RabbitMQ publisher are wired yet — those are phase 4 work. No `/api/internal/*` route exists yet for this middleware to actually protect; it is in place ahead of the endpoints it will guard.
-
-`appsettings.json` declares configuration keys (empty placeholder values, overridden by Compose environment variables, no secrets committed): `ConnectionStrings:CatalogDb`, `Redis:ConnectionString`, `RabbitMq:HostName`/`QueueName`, `Cookies:SessionLifetimeMinutes` (15)/`RefreshLifetimeDays` (7), `ServiceCredentials:Inbound`/`BookingBaseUrl`, `Cors:AllowedOrigins`.
-
-`Dockerfile` is a multi-stage build (`mcr.microsoft.com/dotnet/sdk:10.0` build stage, `mcr.microsoft.com/dotnet/aspnet:10.0` runtime stage with `curl` installed for the Compose healthcheck, non-root `appuser`), context is the repository root.
+Private persistence database: Postgres schema `catalog_identity` only, owned exclusively by this service (`ConnectionStrings:CatalogDb`); no other service reads it.
 
 ## Entity definitions
 
-None implemented yet. Planned entities (`Users`, `RefreshTokens`, `Events`, `TicketTypes`, `Festivals`/`FestivalItems`, `NotificationOutbox`) are specified in [07-catalog-identity-service.md](../implementation/07-catalog-identity-service.md) and not yet created as EF Core types; no migrations exist.
+| Entity | Table | Key fields |
+|---|---|---|
+| `User` | `users` | `Id`, `NormalizedEmail` (unique), `PasswordHash`, `DisplayName`, `Phone?`, `Role` (Attendee/Organizer/Administrator), `Status` (Active/Inactive), `OrganizerApproved`, `FailedLoginCount`, `LastFailedLoginAt?`, `LockoutUntil?`, `CreatedAt` |
+| `Session` | `sessions` | `Id`, `UserId`, `TokenHash` (unique, SHA-256 of the opaque session cookie value), `ExpiresAt`, `RevokedAt?`, `CreatedAt` |
+| `RefreshToken` | `refresh_tokens` | `Id`, `UserId`, `FamilyId`, `TokenHash` (unique), `ExpiresAt`, `RevokedAt?`, `RotatedAt?`, `ReplacedByTokenId?`, `CreatedAt` |
+| `Event` | `events` | `Id`, `OwnerId`, `Status` (Draft/Published/Cancelled), `Title`, `Description`, `Venue`, `StartsAt`, `EndsAt`, `Category`, `City`, `AdmissionMode` (GeneralAdmission/NumberedSeats), `Version`, `CreatedAt`, `CancelledReason?`, `CancelledAt?`; owns `TicketTypes` |
+| `TicketType` | `ticket_types` | `Id`, `EventId`, `Name`, `Price` (`decimal(18,2)` + 3-letter currency, mapped as an EF Core complex type), `Quantity`, `SalesStart`, `SalesEnd` |
+| `Festival` | `festivals` | `Id`, `OwnerId`, `Title`, `CreatedAt`; `Items` (child `EventComponent`s) is in-memory only, not EF-mapped |
+| `FestivalItemRow` (Infrastructure-only, not a Domain type) | `festival_items` | `Id`, `FestivalId`, `EventId` (unique pair) — join row the repository uses to reassemble `Festival.Items` |
+| `NotificationOutboxRow` (Infrastructure-only) | `notification_outbox` | `Id`, `MessageType`, `Version`, `OccurredAt`, `Producer`, `CorrelationId`, `IdempotencyKey`, `PayloadJson`, `PublishedAt?`, `Attempts`, `LastError?` |
+
+Domain entities use private constructors/setters; EF Core's backing-field convention reads/writes them directly, so there is no public mutation surface that exists purely for persistence. `Festival`/`Event` additionally expose `FromPersisted`/`Rehydrate` static factories used only by repositories and the caching proxy to reconstruct an aggregate with its already-assigned identity (new work is always created through `EventBuilder`/`Festival.Create`, never through these).
+
+Migration: `Infrastructure/Persistence/Migrations/20261202162348_InitialCreate.cs`, generated via `dotnet ef migrations add` against the design-time factory (validates the full EF model without a running Postgres) and applied automatically at API startup via `Database.Migrate()` — no manual database step is ever required.
 
 ## API endpoint reference
 
-None implemented yet beyond infrastructure endpoints:
+All public endpoints are routed through the gateway at `/api/auth`, `/api/events`, `/api/festivals`, `/api/admin` (see `src/Gateway/ApiGateway/appsettings.json`). None are under `/api/internal/*`; Catalog & Identity exposes no internal REST endpoint yet (nothing currently needs one — see "Known gaps").
+
+Every error response uses the shared `ProblemResponse` shape (`BuildingBlocks.Contracts.ApiConventions`) with the correlation ID attached, via `CatalogExceptionMiddleware`: 401 for `AuthenticationFailedException`/`AccountLockedOutException`, 403 for `ForbiddenException`/`OwnershipViolationException`, 404 for `NotFoundException`, 409 for `ConflictException`/`DomainValidationException`/`InvalidStateTransitionException`.
+
+### Auth (`AuthController`, cookie-only — FR-01/FR-02)
+
+| Method/path | Auth | Request | Success | Error cases |
+|---|---|---|---|---|
+| `POST /api/auth/register` | anonymous | `{ email, password, displayName }` | `200 { userId }` | `409` duplicate email or weak password |
+| `POST /api/auth/login` | anonymous | `{ email, password }` | `200 { userId, role }` + sets `eb_session` (HttpOnly, 15 min), `eb_refresh` (HttpOnly, 7 day), `eb_csrf` (readable) cookies | `401` bad credentials (generic, no user enumeration) or account locked out |
+| `POST /api/auth/refresh` | `eb_refresh` cookie | — | `200 { userId, role }` + rotated cookies | `401` missing/invalid/expired/reused refresh token (reuse revokes the whole token family) |
+| `POST /api/auth/logout` | session cookie | — | `204`, cookies cleared | `401` no/invalid session |
+
+### Events (`EventsController` — FR-06/FR-07/FR-09/FR-11/FR-12)
+
+| Method/path | Auth | Request | Success | Error cases |
+|---|---|---|---|---|
+| `GET /api/events` | anonymous | query: `search`, `category`, `city`, `page`, `pageSize` | `200 PagedResult<EventSummaryResponse>` — Published events only | — |
+| `GET /api/events/{id}` | anonymous or owner/Administrator | — | `200 EventDetailResponse` (ticket types included; **no availability field** — see "Known gaps") | `404` if not Published and caller is not the owner/an Administrator |
+| `POST /api/events` | Organizer (approved) | `CreateEventRequest` (title/description/venue/schedule/category/city/admissionMode/ticketTypes[]) | `201 { eventId }` (Draft) | `403` not an approved organizer; `409` invalid schedule/ticket data |
+| `PUT /api/events/{id}` | owning Organizer | `UpdateEventRequest` | `204` | `403` not owner; `404` not found; `409` not Draft |
+| `POST /api/events/{id}/publish` | owning Organizer | — | `204` | `403`/`404`; `409` not Draft, no ticket types, or start not in the future |
+| `POST /api/events/{id}/cancel` | owning Organizer | `{ reason }` | `204`, enqueues `EventCancelled` notification | `403`/`404`; `409` already Cancelled |
+| `POST /api/events/{id}/clone` | owning Organizer | `{ newStartsAt, newEndsAt }` | `201 { eventId }` (new Draft, Prototype pattern) | `403`/`404`; `409` invalid new schedule |
+
+### Festivals (`FestivalsController` — FR-10, Composite pattern)
+
+| Method/path | Auth | Request | Success | Error cases |
+|---|---|---|---|---|
+| `POST /api/festivals` | Organizer (approved) | `{ title }` | `200 { festivalId }` | `403` not an approved organizer |
+| `POST /api/festivals/{id}/events` | owning Organizer | `{ eventId }` | `204` | `403` not festival/event owner; `404`; `409` event already in the festival |
+
+### Admin (`AdminController` — FR-05, partial)
+
+| Method/path | Auth | Request | Success | Error cases |
+|---|---|---|---|---|
+| `POST /api/admin/users/{userId}/approve-organizer` | Administrator | — | `204` | `404` user not found |
+
+Deactivation/reactivation and a browsable list of pending organizer requests are **not implemented** (FR-05 is a Could-priority requirement; only the minimum needed to unblock the Organizer flow end-to-end was built — see "Known gaps").
+
+### Operational
 
 | Method/path | Classification | Behavior |
 |---|---|---|
-| `GET /health` | operational | Liveness; always returns healthy once the process is up. No dependency checks. |
-| `GET /ready` | operational | Readiness; currently equivalent to healthy because no readiness-tagged health checks are registered yet (database/Redis/RabbitMQ checks are phase 3/4 work). |
-
-No business public or internal endpoint exists.
+| `GET /health` | operational | Liveness only. |
+| `GET /ready` | operational | Currently equivalent to healthy; no readiness-tagged health checks (Postgres/Redis/RabbitMQ reachability) are registered yet — a known gap. |
 
 ## Important services
 
-- `ServiceObservabilityExtensions.AddServiceObservability`/`UseServiceObservability`/`MapServiceHealthEndpoints` (`BuildingBlocks.Observability`) — registers `ICorrelationIdAccessor`, the correlation middleware, and the health-check pipeline. Shared across every service and the gateway.
-- `ServiceCredentialExtensions.AddInternalServiceCredentials`/`UseServiceCredentialValidation` (`BuildingBlocks.Observability`) — binds `ServiceCredentials` configuration and rejects unauthenticated internal-path requests with a 401 Problem response. Shared across the 4 services (not the gateway, which never routes internal paths).
+- `EventBuilder`/`EventDirector` (Domain, Builder pattern) — the only way to construct a valid `Event`; `Build` defers every invariant check (title/venue/schedule/category/city/ticket types) to one place.
+- `Event.Clone`/`TicketType.Clone` (Domain, Prototype pattern) — independent deep copy with a new identity, used by `CloneEventHandler` for FR-09.
+- `EventComponent`/`SingleEvent`/`Festival` (Domain, Composite pattern) — uniform schedule/price-range/cancel surface over a single event or a festival; cancelling a festival propagates to every child event.
+- `AuthorizingEventRepositoryProxy` + `CachingEventRepositoryProxy` (Infrastructure, Proxy pattern) — composition order is `EfEventRepository` → `CachingEventRepositoryProxy` (Redis cache-aside around the two public read paths, 60s TTL, no active invalidation on mutation — a documented staleness bound) → `AuthorizingEventRepositoryProxy` (protection proxy: independently re-checks event ownership rather than trusting the wrapped adapter). Only the outermost proxy is registered as `IEventRepository`.
+- `SessionCookieAuthenticationHandler` (Infrastructure) — custom `AuthenticationHandler` validating the opaque session cookie against `Sessions` on every request; no JWT anywhere.
+- `CsrfProtectionMiddleware` (Infrastructure) — double-submit-cookie CSRF check (`eb_csrf` cookie + `X-Csrf-Token` header) on unsafe methods once a session cookie is present.
+- `Pbkdf2PasswordHasher` (Infrastructure) — PBKDF2-SHA256, 100,000 iterations (NFR-15 floor).
+- `RabbitMqNotificationOutboxPublisher` (Infrastructure, `BackgroundService`) — polls `notification_outbox` every 2s, publishes with the versioned envelope and publisher confirms, marks rows published only on confirmation; rows failing past 10 attempts are left unpublished with `LastError` recorded (no RabbitMQ DLX configured — a documented gap, not a true dead-letter queue).
+- `CatalogDataSeeder` (Infrastructure) — startup-only; seeds one Administrator and one approved Organizer + one **published general-admission event** when `Seed:AdminEmail`/`Seed:AdminPassword` are configured and that admin does not already exist (roadmap phase-3 vertical-slice requirement; without it no account could ever reach Administrator, since there is no self-service path to that role).
+- `ServiceObservabilityExtensions`/`ServiceCredentialExtensions` (`BuildingBlocks.Observability`) — unchanged from phase 2/3.
 
-No Catalog-specific application/infrastructure service exists yet.
+## Configuration
+
+`appsettings.json` keys (all overridden by Compose environment variables; no secrets committed): `ConnectionStrings:CatalogDb`, `Redis:ConnectionString`, `RabbitMq:HostName/Port/UserName/Password/QueueName`, `Cookies:SessionLifetimeMinutes` (15, also hardcoded as `AuthPolicy.SessionLifetime` in Application)/`RefreshLifetimeDays` (7, `AuthPolicy.RefreshLifetime`), `ServiceCredentials:Inbound`/`BookingBaseUrl`, `Cors:AllowedOrigins`, `Seed:AdminEmail`/`AdminPassword` (seeding is a no-op unless both are set).
+
+## Operational behavior
+
+- Migrations apply automatically at startup (`Database.Migrate()`), then `CatalogDataSeeder` runs conditionally.
+- Every command commits its aggregate change and any staged outbox row in one `SaveChangesAsync` call (same `DbContext`/transaction), satisfying the outbox-reliability requirement for `UserRegistered` and `EventCancelled`.
+- Login failures record a rolling 15-minute failure count on `User`; the 5th failure inside that window locks the account for 15 minutes (`User.RecordFailedLogin`).
+- Refresh rotates on every call; presenting an already-rotated/revoked refresh token revokes its entire token family (reuse detection), per the proposed default in [16-open-questions-and-assumptions.md](../implementation/16-open-questions-and-assumptions.md).
+
+## Requirement coverage
+
+Implemented: FR-01, FR-02, FR-03 (role recheck in every handler, not just the cookie claim), FR-06, FR-07, FR-09, FR-10, FR-11, FR-12 (without availability), part of FR-05 (organizer approval only), NFR-15 (PBKDF2 ≥100k iterations), NFR-20 (layering), part of NFR-13 (outbox + publisher confirms; see gaps), part of the Redis cache-aside NFR.
+
+Not implemented / deferred: FR-04 (profile/preferences endpoints), the remainder of FR-05 (deactivation, pending-requests view), FR-08 beyond recording `AdmissionMode` (seat/GA inventory itself is Booking's), the availability portion of FR-12 (needs a Booking internal REST endpoint that does not exist yet), readiness health checks for Postgres/Redis/RabbitMQ, RabbitMQ DLX/true dead-lettering, active cache invalidation on event mutation (bounded 60s staleness instead).
+
+## Known gaps
+
+1. **No Booking internal REST client yet.** Event detail cannot show availability, and Catalog cancellation does not (and currently cannot) tell Booking to release inventory/cancel bookings — Booking has no internal endpoint to call. This is an open integration point for when Booking's own slice is built, not a Catalog defect.
+2. Cache entries are not invalidated on publish/cancel/update; they simply expire after 60 seconds.
+3. `RabbitMqNotificationOutboxPublisher`'s RabbitMQ.Client 7.3.0 usage (connection/channel/publisher-confirms API) compiles against the real package but has **not been exercised against a running broker** — Docker Compose verification was explicitly deferred by the user. Treat it as implemented-but-unverified.
+4. No readiness-tagged health checks are registered for Postgres/Redis/RabbitMQ; `/ready` is currently equivalent to `/health`.
+5. CSRF protection is a hand-rolled double-submit-cookie middleware, not ASP.NET Core's built-in antiforgery system; this was a scope/time trade-off for this slice and should be reviewed against the security specification before relying on it in a later phase.
 
 ## Runtime status and update log
 
-- 2026-12-02 — Skeleton created (roadmap phase 2): project structure, composition root, health/readiness, configuration shape, Dockerfile. No FR/NFR implemented yet; this slice only establishes NFR-20 (layering), NFR-22 (image build), and part of NFR-23 (`/health`, `/ready` exist; correlation propagation exists but has nothing business-specific to correlate yet).
-- 2026-12-02 — Phase 3: wired the shared service-credential validation middleware ahead of any internal endpoint existing. Partially addresses the service-credential requirement in [04-shared-contracts-and-messaging.md](../implementation/04-shared-contracts-and-messaging.md); has no effect yet since no `/api/internal/*` route exists.
-- Known gaps: no persistence, no authentication, no caching, no notification outbox, no internal REST client usage (the shared `AddInternalRestClient<T>` helper exists in `BuildingBlocks.Observability` but Catalog has nothing to call yet), no business endpoint. All deferred to roadmap phase 4.
-- Deferred verification: automated testing remains out of scope for this project phase per [12-testing-and-quality.md](../implementation/12-testing-and-quality.md).
+- 2026-12-02 — Skeleton created (roadmap phase 2).
+- 2026-12-02 — Phase 3: service-credential validation middleware wired ahead of any internal endpoint existing.
+- 2026-12-02 — Phase 4: Domain/Application/Infrastructure/Api built out per this document. `dotnet build EventBooking.slnx` succeeds with 0 warnings; `dotnet ef migrations add InitialCreate` succeeds against the design-time factory (validates the EF model, including the Builder/Prototype/Composite domain types, without a running Postgres). Not run against a live stack (Docker check deferred).
+- Deferred verification: automated testing remains out of scope for this project phase per [12-testing-and-quality.md](../implementation/12-testing-and-quality.md); the quantitative NFR gates (cache hit ratio, p95 latencies, oversell test, notification delivery timing) are all unverified pending the deferred Docker Compose run.
