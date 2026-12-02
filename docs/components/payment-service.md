@@ -10,7 +10,7 @@ See [Payment implementation specification](../implementation/09-payment-service.
 
 Created project structure under `src/Services/Payment/` with the same layering as the other services: `Domain` (no references), `Application` (references `Domain`), `Infrastructure` (references `Domain`/`Application`/`BuildingBlocks.Contracts`/`BuildingBlocks.Observability`), `Api` (composition root).
 
-`Program.cs` registers controllers (none defined yet), `AddServiceObservability()`/`UseServiceObservability()`, and maps `/health`/`/ready`. No EF Core `DbContext`, no provider adapters/factories, no promo/idempotency logic are wired yet (roadmap phase 6). Payment never registers a RabbitMQ client, consistent with the architecture rule that Payment does not use the notification queue.
+`Program.cs` registers controllers (none defined yet), `AddServiceObservability()`/`UseServiceObservability()`, `AddInternalServiceCredentials()`/`UseServiceCredentialValidation()` (rejects unauthenticated `/api/internal/*` requests, though no such route exists on Payment yet to protect), and maps `/health`/`/ready`. No EF Core `DbContext`, no provider adapters/factories, no promo/idempotency logic are wired yet (roadmap phase 6). Payment never registers a RabbitMQ client, consistent with the architecture rule that Payment does not use the notification queue.
 
 `appsettings.json` placeholder keys: `ConnectionStrings:PaymentDb`, `Pricing:VatRate`/`ServiceFeeRate`/`Currency` (values are 0.0/"EUR" placeholders, not approved rates), `ServiceCredentials:Inbound`, `ProviderSimulation:Mode`.
 
@@ -36,5 +36,6 @@ Only the shared `BuildingBlocks.Observability` wiring is present. Pricing decora
 ## Runtime status and update log
 
 - 2026-12-02 — Skeleton created (roadmap phase 2). No FR/NFR implemented yet.
+- 2026-12-02 — Phase 3: wired the shared service-credential validation middleware ahead of any internal endpoint existing.
 - Known gaps: everything in "Important services" above; the Abstract Factory/Adapter/Strategy/Decorator patterns (17-design-patterns.md) have no code yet.
 - Deferred verification: automated testing remains out of scope per [12-testing-and-quality.md](../implementation/12-testing-and-quality.md).
