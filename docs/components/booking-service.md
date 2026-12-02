@@ -59,7 +59,9 @@ All routes below sit behind the Gateway at `/api/bookings/*` and `/api/tickets/*
 | `POST /api/tickets/{code}/scan` | `Organizer` or `Administrator` role | — | `200 { ticketId, bookingId, status }` | `403` wrong role; `404` ticket not found; `409` ticket already used/cancelled (scan succeeds only once, CLAUDE.md) |
 | `GET /health`, `GET /ready` | none | — | liveness/readiness | — |
 
-No internal (`/api/internal/*`) endpoints are exposed by Booking in this slice — it is only an internal-REST *caller* (to Catalog and Payment), never a callee.
+| `GET /api/internal/bookings/{id}` | protected by `ServiceCredentials:Inbound` | — | `200 { bookingId, userId, eventId, status }` | `404` not found |
+
+`GET /api/internal/bookings/{id}` was added so Notification & Reporting can resolve a booking's owning user — the Booking-originated notification payloads (`TicketIssued`/`BookingCancelled`/`PaymentFailed`/`RefundCompleted`) carry a `BookingId` but no `UserId` or recipient contact, so the consumer needs this lookup before it can call Catalog's `GET /api/internal/users/{id}` for the email address. This is Booking's only internal-REST *callee* surface; it otherwise only calls out to Catalog and Payment.
 
 ## Important services and collaborators
 
