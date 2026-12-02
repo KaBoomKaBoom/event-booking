@@ -46,6 +46,9 @@ public sealed class BookingFacade(
             catch (ConcurrencyConflictException) when (attempt < MaxConcurrencyRetries)
             {
                 // Bounded retry on optimistic-concurrency loss (CLAUDE.md "Booking saga rules": bounded retries, never a distributed lock).
+                // Without this, EF's identity resolution would hand the next attempt the same now-stale
+                // tracked entities instead of a fresh read of the current row/version.
+                unitOfWork.ClearTracking();
             }
         }
 
@@ -112,6 +115,26 @@ public sealed class BookingFacade(
     }
 
     public async Task<ConfirmPaymentResult> ConfirmPaymentAsync(ConfirmPaymentCommand command, CancellationToken cancellationToken)
+    {
+        for (var attempt = 1; attempt <= MaxConcurrencyRetries; attempt++)
+        {
+            try
+            {
+                return await TryConfirmPaymentAsync(command, cancellationToken);
+            }
+            catch (ConcurrencyConflictException) when (attempt < MaxConcurrencyRetries)
+            {
+                // Bounded retry on optimistic-concurrency loss against the shared inventory bucket
+                // (CLAUDE.md "Booking saga rules"). Safe to re-run: the Payment-side charge is keyed by
+                // command.IdempotencyKey, so a retried quote+charge never double-charges.
+                unitOfWork.ClearTracking();
+            }
+        }
+
+        throw new ConflictException("Payment could not be completed due to concurrent demand; please retry.");
+    }
+
+    private async Task<ConfirmPaymentResult> TryConfirmPaymentAsync(ConfirmPaymentCommand command, CancellationToken cancellationToken)
     {
         var booking = await bookingRepository.GetByIdAsync(command.BookingId, cancellationToken)
             ?? throw new ResourceNotFoundException("Booking not found.");

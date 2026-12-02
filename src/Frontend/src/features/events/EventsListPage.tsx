@@ -1,12 +1,71 @@
-import { Loading } from "../../components/RequestState";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { apiClient, ApiError } from "../../api/client";
+import type { EventSummary, PagedResult } from "../../api/types";
+import { Loading, EmptyState, ErrorState } from "../../components/RequestState";
 
-// Placeholder for the public event browse/search/filter page (FR-11). Wired to
-// GET /api/events in a later implementation phase; see docs/components/frontend.md.
+// FR-06: public browse of published events. Step 0 of the booking flow (not counted toward the
+// five-step reservation flow itself, which starts at event detail's ticket selection).
 export function EventsListPage() {
+  const [search, setSearch] = useState("");
+  const [state, setState] = useState<
+    { status: "loading" } | { status: "error"; message: string } | { status: "ready"; events: EventSummary[] }
+  >({ status: "loading" });
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setState({ status: "loading" });
+    const query = search.trim() ? `?search=${encodeURIComponent(search.trim())}` : "";
+    apiClient
+      .getRetryable<PagedResult<EventSummary>>(`/events${query}`, { signal: controller.signal })
+      .then((result) => setState({ status: "ready", events: result.items }))
+      .catch((error) => {
+        if (error instanceof ApiError) {
+          setState({ status: "error", message: error.problem.detail || error.problem.title });
+        } else if ((error as Error).name !== "AbortError") {
+          setState({ status: "error", message: "Could not load events." });
+        }
+      });
+    return () => controller.abort();
+  }, [search]);
+
   return (
     <section aria-labelledby="events-heading">
-      <h1 id="events-heading">Browse events</h1>
-      <Loading label="Event catalog is not implemented yet." />
+      <h1 id="events-heading">Events</h1>
+      <div>
+        <label htmlFor="event-search">Search</label>
+        <input
+          id="event-search"
+          type="search"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Title, category, or city"
+        />
+      </div>
+      {state.status === "loading" && <Loading label="Loading events…" />}
+      {state.status === "error" && <ErrorState message={state.message} onRetry={() => setSearch((s) => s)} />}
+      {state.status === "ready" && state.events.length === 0 && (
+        <EmptyState message="No published events match your search." />
+      )}
+      {state.status === "ready" && state.events.length > 0 && (
+        <ul className="event-list">
+          {state.events.map((event) => (
+            <li key={event.eventId} className="event-card">
+              <Link to={`/events/${event.eventId}`}>
+                <h2>{event.title}</h2>
+              </Link>
+              <p>
+                {event.venue}, {event.city} — {new Date(event.startsAt).toLocaleString()}
+              </p>
+              <p>
+                {event.minPrice !== null
+                  ? `From ${event.minPrice.toFixed(2)} ${event.currency}`
+                  : "Pricing unavailable"}
+              </p>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   );
 }
