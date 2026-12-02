@@ -5,6 +5,7 @@ using EventBooking.CatalogIdentity.Application.Events.Commands;
 using EventBooking.CatalogIdentity.Application.Events.Queries;
 using EventBooking.CatalogIdentity.Application.Festivals.Commands;
 using EventBooking.CatalogIdentity.Application.Users.Commands;
+using EventBooking.CatalogIdentity.Application.Users.Queries;
 using EventBooking.CatalogIdentity.Infrastructure.Auth;
 using EventBooking.CatalogIdentity.Infrastructure.Caching;
 using EventBooking.CatalogIdentity.Infrastructure.Notifications;
@@ -66,6 +67,8 @@ builder.Services.AddScoped<LoginHandler>();
 builder.Services.AddScoped<RefreshSessionHandler>();
 builder.Services.AddScoped<LogoutHandler>();
 builder.Services.AddScoped<ApproveOrganizerHandler>();
+builder.Services.AddScoped<ValidateSessionHandler>();
+builder.Services.AddScoped<GetUserSummaryHandler>();
 
 builder.Services.AddScoped<CreateEventHandler>();
 builder.Services.AddScoped<UpdateEventDraftHandler>();

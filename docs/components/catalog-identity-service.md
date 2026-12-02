@@ -36,7 +36,15 @@ Migration: `Infrastructure/Persistence/Migrations/20261202162348_InitialCreate.c
 
 ## API endpoint reference
 
-All public endpoints are routed through the gateway at `/api/auth`, `/api/events`, `/api/festivals`, `/api/admin` (see `src/Gateway/ApiGateway/appsettings.json`). None are under `/api/internal/*`; Catalog & Identity exposes no internal REST endpoint yet (nothing currently needs one — see "Known gaps").
+All public endpoints are routed through the gateway at `/api/auth`, `/api/events`, `/api/festivals`, `/api/admin` (see `src/Gateway/ApiGateway/appsettings.json`). `/api/internal/*` is never routed by the gateway and is reached only behind `UseServiceCredentialValidation()`.
+
+### Internal (`InternalController`, phase 4 — not routed by the gateway)
+
+| Method/path | Caller | Request | Success | Error cases |
+|---|---|---|---|---|
+| `POST /api/internal/sessions/validate` | Gateway | `{ rawSessionToken }` | `200 { valid, userId?, role?, status? }` (same hash/lookup logic as `SessionCookieAuthenticationHandler`) | `valid: false` on any invalid/expired/inactive session — never a 4xx, so the Gateway can distinguish "no session" from a transport failure |
+| `GET /api/internal/users/{id}` | Booking (active-user check), Notification (recipient lookup) | — | `200 UserSummaryDto{ userId, email, role, status }` | `404` user not found |
+| `GET /api/internal/events/{id}` | Booking (saga event validation) | — | `200 EventDetailDto` (reuses `GetEventDetailHandler` with no caller identity, so only Published events are visible — the same rule anonymous public callers get) | `404` not found or not Published |
 
 Every error response uses the shared `ProblemResponse` shape (`BuildingBlocks.Contracts.ApiConventions`) with the correlation ID attached, via `CatalogExceptionMiddleware`: 401 for `AuthenticationFailedException`/`AccountLockedOutException`, 403 for `ForbiddenException`/`OwnershipViolationException`, 404 for `NotFoundException`, 409 for `ConflictException`/`DomainValidationException`/`InvalidStateTransitionException`.
 
@@ -95,6 +103,7 @@ Deactivation/reactivation and a browsable list of pending organizer requests are
 - `RabbitMqNotificationOutboxPublisher` (Infrastructure, `BackgroundService`) — polls `notification_outbox` every 2s, publishes with the versioned envelope and publisher confirms, marks rows published only on confirmation; rows failing past 10 attempts are left unpublished with `LastError` recorded (no RabbitMQ DLX configured — a documented gap, not a true dead-letter queue).
 - `CatalogDataSeeder` (Infrastructure) — startup-only; seeds one Administrator and one approved Organizer + one **published general-admission event** when `Seed:AdminEmail`/`Seed:AdminPassword` are configured and that admin does not already exist (roadmap phase-3 vertical-slice requirement; without it no account could ever reach Administrator, since there is no self-service path to that role).
 - `ServiceObservabilityExtensions`/`ServiceCredentialExtensions` (`BuildingBlocks.Observability`) — unchanged from phase 2/3.
+- `ValidateSessionHandler`/`GetUserSummaryHandler` (Application, phase 4) — back the new internal endpoints the Gateway and Booking depend on; `ValidateSessionHandler` duplicates (does not refactor) `SessionCookieAuthenticationHandler`'s hash/lookup logic to avoid risk to the working cookie-auth path.
 
 ## Configuration
 
