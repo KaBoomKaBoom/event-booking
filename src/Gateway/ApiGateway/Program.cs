@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Threading.RateLimiting;
 using EventBooking.BuildingBlocks.Observability;
+using EventBooking.Gateway.ErrorHandling;
 using EventBooking.Gateway.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 
@@ -11,6 +12,19 @@ builder.Services.AddInternalServiceCredentials(builder.Configuration);
 builder.Services.AddInternalRestClient<ICatalogSessionValidationClient, CatalogSessionValidationClient>(
     builder.Configuration, "ServiceCredentials:CatalogBaseUrl");
 builder.Services.AddReverseProxy().LoadFromConfig(builder.Configuration.GetSection("ReverseProxy"));
+
+// Cookie-authenticated cross-origin calls need an explicit origin allow-list, never a wildcard, because
+// AllowCredentials() cannot be combined with AllowAnyOrigin(). The frontend is normally same-origin (nginx
+// proxies /api/ to this Gateway), so this only matters for a browser calling the Gateway directly.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options =>
+{
+    options.AddDefaultPolicy(policy => policy
+        .WithOrigins(allowedOrigins)
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials());
+});
 
 var rateLimiting = builder.Configuration.GetSection("RateLimiting");
 var permitLimit = rateLimiting.GetValue("PermitLimit", 100);
@@ -39,15 +53,17 @@ builder.Services.AddRateLimiter(options =>
     });
 });
 
-// Coarse route policy enforcement and Swagger aggregation are added in a later implementation phase
-// (roadmap phase 9). See docs/components/api-gateway.md for current status. The gateway never routes
-// /api/internal/*.
+// Swagger aggregation remains deferred (roadmap phase 9 remainder). See docs/components/api-gateway.md
+// for current status. The gateway never routes /api/internal/*.
 
 var app = builder.Build();
 
 app.UseServiceObservability();
 app.UseRateLimiter();
+app.UseCors();
 app.UseUserContextForwarding();
+app.UseRouteAuthorization();
+app.UseUpstreamErrorMapping();
 
 app.MapServiceHealthEndpoints();
 app.MapReverseProxy();
