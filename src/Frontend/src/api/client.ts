@@ -7,6 +7,27 @@ import type { ProblemResponse } from "./types";
 const GATEWAY_BASE_URL = import.meta.env.VITE_GATEWAY_BASE_URL ?? "/api";
 const CORRELATION_HEADER = "X-Correlation-Id";
 const IDEMPOTENCY_HEADER = "Idempotency-Key";
+const CSRF_COOKIE_NAME = "eb_csrf";
+const CSRF_HEADER = "X-Csrf-Token";
+const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"]);
+
+function getCookie(name: string): string | undefined {
+  const match = document.cookie.match(new RegExp(`(?:^|; )${name}=([^;]*)`));
+  return match ? decodeURIComponent(match[1]) : undefined;
+}
+
+/**
+ * Double-submit CSRF header (CatalogIdentity's CsrfProtectionMiddleware requires this on every
+ * unsafe-method request whenever an eb_session cookie is present). eb_csrf is deliberately readable
+ * (not HttpOnly) so the client can echo it back; used by every fetch call in this module, including
+ * the raw refresh calls that bypass `request()` below.
+ */
+export function withCsrfHeader(method: string, headers: Record<string, string>): Record<string, string> {
+  if (SAFE_METHODS.has(method)) return headers;
+  const csrf = getCookie(CSRF_COOKIE_NAME);
+  if (csrf) headers[CSRF_HEADER] = csrf;
+  return headers;
+}
 
 export class ApiError extends Error {
   readonly problem: ProblemResponse;
@@ -36,7 +57,7 @@ async function refreshSessionOnce(): Promise<boolean> {
   refreshInFlight ??= fetch(`${GATEWAY_BASE_URL}/auth/refresh`, {
     method: "POST",
     credentials: "include",
-    headers: { [CORRELATION_HEADER]: newCorrelationId() },
+    headers: withCsrfHeader("POST", { [CORRELATION_HEADER]: newCorrelationId() }),
   })
     .then((response) => response.ok)
     .finally(() => {
@@ -73,6 +94,7 @@ async function request<TResponse>(
   const headers: Record<string, string> = { [CORRELATION_HEADER]: correlationId };
   if (body !== undefined) headers["Content-Type"] = "application/json";
   if (options.idempotencyKey) headers[IDEMPOTENCY_HEADER] = options.idempotencyKey;
+  withCsrfHeader(method, headers);
 
   const response = await fetch(`${GATEWAY_BASE_URL}${path}`, {
     method,

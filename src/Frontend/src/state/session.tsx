@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { ClientRole, LoginResponse } from "../api/types";
+import { withCsrfHeader } from "../api/client";
 
 const GATEWAY_BASE_URL = import.meta.env.VITE_GATEWAY_BASE_URL ?? "/api";
 
@@ -29,7 +30,7 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     fetch(`${GATEWAY_BASE_URL}/auth/refresh`, {
       method: "POST",
       credentials: "include",
-      headers: { "X-Correlation-Id": crypto.randomUUID() },
+      headers: withCsrfHeader("POST", { "X-Correlation-Id": crypto.randomUUID() }),
     })
       .then(async (response) => {
         if (cancelled) return;

@@ -41,8 +41,28 @@ public static class AuthCookieWriter
 
     public static void ClearAll(HttpResponse response)
     {
-        response.Cookies.Delete(SessionCookieAuthenticationOptions.DefaultCookieName);
-        response.Cookies.Delete(RefreshCookieName);
-        response.Cookies.Delete(CsrfProtectionMiddleware.CookieName);
+        // Delete options must mirror each cookie's own Append options (Path/Secure/SameSite/HttpOnly) -
+        // a mismatch makes some browsers silently ignore the deletion, leaving the original cookie live.
+        response.Cookies.Delete(SessionCookieAuthenticationOptions.DefaultCookieName, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = true,
+            SameSite = SameSiteMode.Strict,
+            Path = "/",
+        });
+        response.Cookies.Delete(RefreshCookieName, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = true,
+            SameSite = SameSiteMode.Strict,
+            Path = "/",
+        });
+        response.Cookies.Delete(CsrfProtectionMiddleware.CookieName, new CookieOptions
+        {
+            HttpOnly = false,
+            Secure = true,
+            SameSite = SameSiteMode.Strict,
+            Path = "/",
+        });
     }
 }
