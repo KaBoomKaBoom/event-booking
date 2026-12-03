@@ -8,5 +8,8 @@ public interface IUserRepository
 
     Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
 
+    /// <summary>Case-insensitive substring match on <see cref="User.NormalizedEmail"/>, capped at <paramref name="limit"/> results - an admin lookup, never an unbounded listing.</summary>
+    Task<IReadOnlyList<User>> SearchByEmailAsync(string emailSubstring, int limit, CancellationToken cancellationToken);
+
     Task AddAsync(User user, CancellationToken cancellationToken);
 }

@@ -67,6 +67,7 @@ builder.Services.AddScoped<LoginHandler>();
 builder.Services.AddScoped<RefreshSessionHandler>();
 builder.Services.AddScoped<LogoutHandler>();
 builder.Services.AddScoped<ApproveOrganizerHandler>();
+builder.Services.AddScoped<SearchUsersHandler>();
 builder.Services.AddScoped<ValidateSessionHandler>();
 builder.Services.AddScoped<GetUserSummaryHandler>();
 
