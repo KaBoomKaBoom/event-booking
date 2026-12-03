@@ -49,8 +49,8 @@ See [Notification & Reporting implementation specification](../implementation/10
 |---|---|---|---|---|
 | `GET /api/notifications/preferences` | Any authenticated user | — | `200 { userId, emailAddress, phoneNumber?, emailEnabled, smsEnabled, pushEnabled }` | — |
 | `PUT /api/notifications/preferences` | Any authenticated user | `{ smsEnabled, pushEnabled, phoneNumber? }` | `200` updated preferences | — |
-| `GET /api/reports/sales?eventId=&format=csv\|pdf` | `Organizer` or `Administrator` role | — | `200` file download (`text/csv` or `application/pdf`) | `400` unsupported format; `404` event not found |
-| `GET /api/reports/attendance?eventId=&format=csv\|pdf` | `Organizer` or `Administrator` role | — | `200` file download | `400` unsupported format; `404` event not found |
+| `GET /api/reports/sales?eventId=&format=csv\|pdf` | `Organizer` (own events only) or `Administrator` role | — | `200` file download (`text/csv` or `application/pdf`) | `400` unsupported format; `403` Organizer does not own the event; `404` event not found |
+| `GET /api/reports/attendance?eventId=&format=csv\|pdf` | `Organizer` (own events only) or `Administrator` role | — | `200` file download | `400` unsupported format; `403` Organizer does not own the event; `404` event not found |
 | `GET /health` | none | — | liveness only | — |
 | `GET /ready` | none | — | readiness: `postgres` (`NotificationDbContext.Database.CanConnectAsync`), `rabbitmq` (short-lived connection open/close). `200` only if both succeed; `503` otherwise. | — |
 
@@ -84,7 +84,7 @@ Implements, in this slice: the sole-consumer RabbitMQ architecture with processe
 - **`EventCancelled` attendee fan-out** is not implemented — see "documented gap" above.
 - **Revenue amounts and ticket-scan counts** are not tracked — see "Sales/attendance projection gaps" above; both are pre-flagged open questions in the source spec, not silent omissions.
 - ~~No RabbitMQ dead-letter exchange~~ — fixed 2026-12-03: a message that fails processing is nacked without requeue and now lands in `platform.notifications.v1.dlq` via the queue's `x-dead-letter-exchange` argument (`RabbitMqTopology.DeclareAsync`), rather than being dropped. Replay is manual, not automated.
-- **Report ownership check** is role-only, not per-event organizer ownership — see API endpoint reference above.
-- **Reports for a Cancelled event 404.** `ICatalogEventClient.GetEventAsync` calls Catalog's internal `GET /internal/events/{id}` with a null caller, which reuses the same `GetEventDetailHandler` visibility rule as the public endpoint (Published-only for an anonymous/no caller) — discovered 2026-12-03 while verifying the Phase 10 organizer dashboard's report downloads against a Cancelled event. Reports for Draft/Published events are unaffected; this is a pre-existing internal-client limitation, not something the frontend slice introduced.
+- ~~Report ownership check is role-only, not per-event organizer ownership~~ — fixed 2026-12-03: `GetSalesReportHandler`/`GetAttendanceReportHandler` now compare the forwarded caller id (`GetSalesReportQuery.CallerId`/`GetAttendanceReportQuery.CallerId`, sourced from `ReportsController`'s `ClaimTypes.NameIdentifier`) against `CatalogEventDto.OwnerId` and return `403` on mismatch; Administrator bypasses the check.
+- ~~Reports for a Cancelled event 404~~ — fixed 2026-12-03: Catalog's `InternalController.GetEventAsync` now passes `CallerRole: UserRole.Administrator` to `GetEventDetailHandler`, since the protected internal endpoint is only ever reached by a trusted internal service, not an end user — the anonymous/Published-only visibility rule no longer applies to this call. Reports for Draft/Cancelled events now resolve correctly (subject to the ownership check above).
 - **PDF export** is a hand-built minimal single-page PDF, not a general-purpose paginated report — see Template Method section above.
 - Automated test coverage (ten-duplicate-delivery test, restart-drain timing, report-filter/content tests) is out of scope per project-phase decision; no test project exists.

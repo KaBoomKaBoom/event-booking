@@ -4,7 +4,7 @@ using EventBooking.NotificationReporting.Application.Reporting.Export;
 
 namespace EventBooking.NotificationReporting.Application.Reporting;
 
-public sealed record GetSalesReportQuery(Guid EventId, string Format);
+public sealed record GetSalesReportQuery(Guid EventId, string Format, Guid CallerId, string CallerRole);
 
 public sealed class GetSalesReportHandler(
     ISalesProjectionRepository salesRepository, ICatalogEventClient catalogEventClient, IClock clock)
@@ -13,6 +13,11 @@ public sealed class GetSalesReportHandler(
     {
         var @event = await catalogEventClient.GetEventAsync(query.EventId, cancellationToken)
             ?? throw new ResourceNotFoundException("Event not found.");
+
+        if (query.CallerRole != "Administrator" && @event.OwnerId != query.CallerId)
+        {
+            throw new ForbiddenException("You do not own this event.");
+        }
 
         var projections = await salesRepository.ListByEventAsync(query.EventId, cancellationToken);
         var columns = new[] { "TicketTypeId", "TicketsSold", "LastUpdatedAt" };
