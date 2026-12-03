@@ -16,7 +16,7 @@ Vite (`react-ts` template) at `src/Frontend/`, React 19 + TypeScript, React Rout
 - `src/features/bookings/` — `BookingsPage.tsx` (the signed-in user's bookings), `BookingDetailPage.tsx` (steps 3-5: countdown while `Reserved`, pay, confirmation/tickets).
 - `src/features/tickets/` — `TicketsPage.tsx` (all Issued/Used tickets across the user's bookings), `TicketCard.tsx` (shared QR-fallback rendering).
 - `src/features/organizer/` (new) — `OrganizerEventsPage.tsx` (the `/organizer/events` dashboard: lists `GET /events/mine` with status badges and per-row actions — Edit/Publish on a Draft, Cancel with a reason on a Published event, Clone always), `EventFormPage.tsx` (one form for both create and edit; ticket types can only be set at creation — `UpdateEventRequest` has no `ticketTypes` field, so editing shows the existing ticket types read-only).
-- `src/features/reports/ReportsPage.tsx` — event picker sourced from `/events/mine`, CSV/PDF format picker, two `<a>` downloads pointing straight at `GET /api/reports/{sales,attendance}` (that endpoint already sets `Content-Disposition: attachment`, so a same-origin navigation downloads with the session cookie attached — no blob/fetch plumbing needed).
+- `src/features/reports/ReportsPage.tsx` — event picker sourced from `/events/mine` for Organizer or the public `/events` list for Administrator (fixed 2026-12-03 — see Runtime status log), CSV/PDF format picker, two `<a>` downloads pointing straight at `GET /api/reports/{sales,attendance}` (that endpoint already sets `Content-Disposition: attachment`, so a same-origin navigation downloads with the session cookie attached — no blob/fetch plumbing needed).
 - `src/features/admin/AdminPage.tsx` — email-substring search (client-side guards the same 2-character minimum the backend enforces, purely to avoid a round trip for an obviously-too-short query — the backend's own `400` is still the real check) plus an inline "Approve as organizer" action per unapproved result, with an optimistic local-state update on success rather than a full re-search.
 - `src/api/` — `types.ts` (flat decimal+currency fields matching the real backend JSON; no nested `Money` type), `client.ts` (typed fetch wrapper, unchanged transport contract).
 - `src/components/` — `RequestState.tsx`, `ReservationCountdown.tsx` — now wired to real pages; `StatusBadge.tsx` (new) maps a booking/ticket/event status string to one of four badge tones (`success`/`pending`/`danger`/`neutral`) so color carries the same meaning everywhere a status appears.
@@ -105,6 +105,22 @@ Not implemented (explicit scope decision, not a gap): the admin dashboard (Slice
 
 ## Runtime status and update log
 
+- 2026-12-03 — Browser-verification follow-up: Administrator could not reach or usefully use Reports
+  (`RoleNavLinks()` only showed the `/reports` link to Organizers, even though the route itself always
+  allowed Administrator; `ReportsPage.tsx`'s event picker was sourced solely from the Organizer-owned
+  `/events/mine`, empty for an Administrator who owns no events — the backend report handlers already
+  bypass the ownership check for Administrator callers). Fixed: the nav link now shows for both roles;
+  `ReportsPage` branches its event-fetch source on role (Administrator → the public `/events` list,
+  Organizer → `/events/mine`, unchanged). Known limitation: the public list only has Published events,
+  so an Administrator can't report on a Draft/Cancelled event through this picker — accepted for now,
+  a separate backend endpoint to show admins all statuses is a deliberate future follow-up, not done
+  here. Live-verified: logged in as the seed Administrator, fetched `/events` (13 published events),
+  downloaded a sales report (CSV) for one via the ownership-bypassed `/reports/sales` endpoint — `200`.
+  Also added a catch-all `<Route path="*">` (`NotFoundPage.tsx`) — unknown URLs previously rendered
+  the header/nav with a blank `<main>`; confirmed nginx's SPA fallback still serves `index.html` (200)
+  for an arbitrary unknown path so the client-side router's new route actually gets a chance to run,
+  but the rendered result wasn't visually inspected in a browser this session (no browser-automation
+  tool available here — same caveat as the other visual-inspection notes in this log).
 - 2026-12-03 — Browser-verification follow-up (first real browser walkthrough of this app, done by
   a separate Claude Desktop session against the running Compose stack —
   `docs/backend-frontend-coverage-verification.md`): fixed `EventsListPage.tsx`, which previously sent

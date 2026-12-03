@@ -13,6 +13,7 @@ import { OrganizerEventsPage } from "../features/organizer/OrganizerEventsPage";
 import { EventFormPage } from "../features/organizer/EventFormPage";
 import { RouteGuard } from "./RouteGuard";
 import { NavSession } from "./NavSession";
+import { NotFoundPage } from "./NotFoundPage";
 import { useSession } from "../state/session";
 
 // Role-conditional nav links. Presentation only - RouteGuard and the services remain the real
@@ -23,14 +24,14 @@ function RoleNavLinks() {
   return (
     <>
       {role === "Organizer" && (
-        <>
-          <li>
-            <Link to="/organizer/events">My events</Link>
-          </li>
-          <li>
-            <Link to="/reports">Reports</Link>
-          </li>
-        </>
+        <li>
+          <Link to="/organizer/events">My events</Link>
+        </li>
+      )}
+      {(role === "Organizer" || role === "Administrator") && (
+        <li>
+          <Link to="/reports">Reports</Link>
+        </li>
       )}
       {role === "Administrator" && (
         <li>
@@ -138,6 +139,7 @@ export function App() {
                 </RouteGuard>
               }
             />
+            <Route path="*" element={<NotFoundPage />} />
           </Routes>
         </main>
       </BrowserRouter>
