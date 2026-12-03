@@ -50,7 +50,9 @@ export function TicketsPage() {
 
   return (
     <section aria-labelledby="tickets-heading">
-      <h1 id="tickets-heading">My tickets</h1>
+      <div className="page-header">
+        <h1 id="tickets-heading">My tickets</h1>
+      </div>
       {state.status === "loading" && <Loading label="Loading your tickets…" />}
       {state.status === "error" && <ErrorState message={state.message} onRetry={load} />}
       {state.status === "ready" && state.groups.length === 0 && (

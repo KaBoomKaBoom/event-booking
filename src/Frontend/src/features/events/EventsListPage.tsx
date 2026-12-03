@@ -31,8 +31,10 @@ export function EventsListPage() {
 
   return (
     <section aria-labelledby="events-heading">
-      <h1 id="events-heading">Events</h1>
-      <div>
+      <div className="page-header">
+        <h1 id="events-heading">Events</h1>
+      </div>
+      <div className="field">
         <label htmlFor="event-search">Search</label>
         <input
           id="event-search"
@@ -51,13 +53,15 @@ export function EventsListPage() {
         <ul className="event-list">
           {state.events.map((event) => (
             <li key={event.eventId} className="event-card">
-              <Link to={`/events/${event.eventId}`}>
-                <h2>{event.title}</h2>
-              </Link>
-              <p>
-                {event.venue}, {event.city} — {new Date(event.startsAt).toLocaleString()}
-              </p>
-              <p>
+              <div>
+                <Link to={`/events/${event.eventId}`}>
+                  <h2>{event.title}</h2>
+                </Link>
+                <p className="meta">
+                  {event.venue}, {event.city} — {new Date(event.startsAt).toLocaleString()}
+                </p>
+              </div>
+              <p className="price">
                 {event.minPrice !== null
                   ? `From ${event.minPrice.toFixed(2)} ${event.currency}`
                   : "Pricing unavailable"}

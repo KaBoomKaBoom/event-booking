@@ -1,22 +1,47 @@
+/* Design direction: "box office, not dashboard". The signature move is the ticket stub (used only for
+   actual tickets, below) — everything else stays quiet: left-aligned schedule-board lists instead of
+   identical cards, one accent reserved for primary actions and active status, numerals always set in
+   the monospace stack (price, countdown, ticket codes) as a deliberate nod to register receipts. */
 :root {
-  --text: #6b6375;
-  --text-h: #08060d;
-  --bg: #fff;
-  --border: #e5e4e7;
-  --code-bg: #f4f3ec;
-  --accent: #aa3bff;
-  --accent-bg: rgba(170, 59, 255, 0.1);
-  --accent-border: rgba(170, 59, 255, 0.5);
-  --social-bg: rgba(244, 243, 236, 0.5);
-  --shadow:
-    rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;
+  --paper: #fff;
+  --ink: #221f1a;
+  --ink-soft: #6b6559;
+  --stub: #e3ddcd;
+  --stub-weak: #efeadf;
+  --accent: #b8841e;
+  --accent-ink: #221f1a;
+  --accent-bg: rgba(184, 132, 30, 0.12);
+  --success: #2f6b4f;
+  --success-bg: rgba(47, 107, 79, 0.12);
+  --danger: #a3372a;
+  --danger-bg: rgba(163, 55, 42, 0.1);
+  --code-bg: #f4f1e8;
+  --shadow: rgba(34, 31, 26, 0.12) 0 10px 24px -8px, rgba(34, 31, 26, 0.08) 0 2px 6px -2px;
+
+  /* Back-compat aliases so any not-yet-restyled markup still reads sane colors. */
+  --text: var(--ink-soft);
+  --text-h: var(--ink);
+  --bg: var(--paper);
+  --border: var(--stub);
+  --social-bg: var(--stub-weak);
+  --accent-border: rgba(184, 132, 30, 0.5);
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --radius-sm: 4px;
+  --radius-lg: 10px;
 
   --sans: system-ui, 'Segoe UI', Roboto, sans-serif;
-  --heading: system-ui, 'Segoe UI', Roboto, sans-serif;
+  --heading: var(--sans);
   --mono: ui-monospace, Consolas, monospace;
 
-  font: 18px/145% var(--sans);
-  letter-spacing: 0.18px;
+  font: 16px/155% var(--sans);
+  letter-spacing: 0.1px;
   color-scheme: light dark;
   color: var(--text);
   background: var(--bg);
@@ -24,41 +49,28 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-
-  @media (max-width: 1024px) {
-    font-size: 16px;
-  }
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --text: #9ca3af;
-    --text-h: #f3f4f6;
-    --bg: #16171d;
-    --border: #2e303a;
-    --code-bg: #1f2028;
-    --accent: #c084fc;
-    --accent-bg: rgba(192, 132, 252, 0.15);
-    --accent-border: rgba(192, 132, 252, 0.5);
-    --social-bg: rgba(47, 48, 58, 0.5);
-    --shadow:
-      rgba(0, 0, 0, 0.4) 0 10px 15px -3px, rgba(0, 0, 0, 0.25) 0 4px 6px -2px;
-  }
-
-  #social .button-icon {
-    filter: invert(1) brightness(2);
+    --paper: #15130f;
+    --ink: #f3f0e8;
+    --ink-soft: #b3ac9c;
+    --stub: #35312a;
+    --stub-weak: #211e18;
+    --accent: #f0b429;
+    --accent-ink: #1a1710;
+    --accent-bg: rgba(240, 180, 41, 0.16);
+    --success: #5ba583;
+    --success-bg: rgba(91, 165, 131, 0.16);
+    --danger: #e0695a;
+    --danger-bg: rgba(224, 105, 90, 0.16);
+    --code-bg: #211e18;
+    --shadow: rgba(0, 0, 0, 0.5) 0 10px 24px -8px, rgba(0, 0, 0, 0.3) 0 2px 6px -2px;
   }
 }
 
-#root {
-  width: 1126px;
-  max-width: 100%;
-  margin: 0 auto;
-  text-align: center;
-  border-inline: 1px solid var(--border);
-  min-height: 100svh;
-  display: flex;
-  flex-direction: column;
+* {
   box-sizing: border-box;
 }
 
@@ -66,48 +78,63 @@ body {
   margin: 0;
 }
 
-h1,
-h2 {
+#root {
+  max-width: 920px;
+  margin: 0 auto;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
+
+a {
+  color: var(--accent);
+}
+
+h1, h2, h3 {
   font-family: var(--heading);
-  font-weight: 500;
   color: var(--text-h);
+  margin: 0;
 }
 
 h1 {
-  font-size: 56px;
-  letter-spacing: -1.68px;
-  margin: 32px 0;
-  @media (max-width: 1024px) {
-    font-size: 36px;
-    margin: 20px 0;
-  }
+  font-size: 34px;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  line-height: 120%;
 }
+
 h2 {
-  font-size: 24px;
-  line-height: 118%;
-  letter-spacing: -0.24px;
-  margin: 0 0 8px;
-  @media (max-width: 1024px) {
-    font-size: 20px;
-  }
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  line-height: 125%;
 }
+
+h3 {
+  font-size: 17px;
+  font-weight: 600;
+}
+
 p {
   margin: 0;
 }
 
+/* Numerals (price, countdown, ticket/QR codes) always read in the monospace stack - the "register
+   receipt" treatment that ties the whole app back to a physical box office. */
 code,
-.counter {
+.counter,
+.num {
   font-family: var(--mono);
-  display: inline-flex;
-  border-radius: 4px;
-  color: var(--text-h);
 }
 
 code {
-  font-size: 15px;
+  display: inline-flex;
+  font-size: 14px;
   line-height: 135%;
-  padding: 4px 8px;
+  padding: 3px 7px;
+  border-radius: var(--radius-sm);
   background: var(--code-bg);
+  color: var(--text-h);
 }
 
 /* Accessibility and request-state primitives shared by every feature page. */
@@ -121,14 +148,23 @@ code {
 }
 
 .state {
-  margin: 16px;
-  padding: 12px;
-  border-radius: 4px;
-  border: 1px solid var(--border);
+  margin: var(--space-4) 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--stub);
+  background: var(--stub-weak);
 }
 
 .state-error {
-  border-color: #c0392b;
+  border-color: var(--danger);
+  background: var(--danger-bg);
+  color: var(--text-h);
+}
+
+.state-success {
+  border-color: var(--success);
+  background: var(--success-bg);
+  color: var(--text-h);
 }
 
 :focus-visible {
@@ -136,66 +172,336 @@ code {
   outline-offset: 2px;
 }
 
-/* Form, list, and ticket layout. Deliberately no fixed pixel widths below the container so pages
-   stay usable at 360px (05-frontend-specification.md "layouts usable at 360px"). */
+/* ---------- App shell: a box-office counter, not a SaaS top bar. ---------- */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: var(--paper);
+  border-bottom: 1px solid var(--stub);
+}
+
+.app-nav {
+  max-width: 920px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  flex-wrap: wrap;
+}
+
+.brand {
+  font-size: 19px;
+  font-weight: 700;
+  letter-spacing: -0.3px;
+  color: var(--text-h);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.nav-links a {
+  color: var(--text-h);
+  text-decoration: none;
+  font-weight: 500;
+  font-size: 15px;
+}
+
+.nav-links a:hover {
+  color: var(--accent);
+}
+
+.session-area {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.role-chip {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+main {
+  flex: 1;
+  width: 100%;
+}
+
 section {
-  padding: 0 16px;
+  max-width: 920px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) var(--space-7);
   text-align: left;
 }
 
-form > div {
-  margin: 8px 0;
+/* ---------- Page header: title + action row, used by every list/detail page. ---------- */
+.page-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-5);
+}
+
+.page-header-actions {
+  display: flex;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* ---------- Buttons. One filled primary (the accent), everything else quiet. ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  font: inherit;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 9px 16px;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 88%, black);
+}
+
+.btn-secondary {
+  background: transparent;
+  border-color: var(--stub);
+  color: var(--text-h);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: var(--text-h);
+}
+
+.btn-danger {
+  background: transparent;
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+}
+
+.btn-link {
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* ---------- Status badges: color carries real meaning, not decoration. ---------- */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.2px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.badge-neutral { background: var(--stub-weak); color: var(--ink-soft); }
+.badge-pending { background: var(--accent-bg); color: var(--accent); }
+.badge-success { background: var(--success-bg); color: var(--success); }
+.badge-danger { background: var(--danger-bg); color: var(--danger); }
+
+/* ---------- Forms. ---------- */
+.field {
+  margin: 0 0 var(--space-4);
 }
 
 form label {
   display: block;
   font-weight: 600;
-  margin-bottom: 4px;
+  font-size: 14px;
+  margin-bottom: var(--space-1);
+  color: var(--text-h);
 }
 
 form input,
-form select {
+form select,
+form textarea {
   width: 100%;
-  max-width: 320px;
+  max-width: 360px;
+  font: inherit;
   box-sizing: border-box;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: 4px;
+  padding: 9px 10px;
+  border: 1px solid var(--stub);
+  border-radius: var(--radius-sm);
+  background: var(--paper);
+  color: var(--text-h);
 }
 
+form input:focus-visible,
+form select:focus-visible,
+form textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+form .hint {
+  font-size: 13px;
+  color: var(--ink-soft);
+  margin-top: var(--space-1);
+}
+
+/* ---------- Schedule-board lists: events, bookings, organizer events, admin search results. Rows
+   with a divider, not boxed identical cards - this is the "marquee board" reading. ---------- */
 .event-list,
-.ticket-type-list,
 .booking-list,
-.ticket-list {
+.ticket-list,
+.data-list {
   list-style: none;
   padding: 0;
-  margin: 16px 0;
+  margin: 0;
+}
+
+.event-list > li,
+.booking-list > li,
+.data-list > li {
+  padding: var(--space-4) 0;
+  border-bottom: 1px solid var(--stub);
+}
+
+.event-list > li:first-child,
+.booking-list > li:first-child,
+.data-list > li:first-child {
+  padding-top: 0;
+}
+
+/* Tickets are the one card-shaped exception (the ticket stub) - no row divider, just stacked stubs. */
+.ticket-list > li {
+  margin-bottom: var(--space-4);
 }
 
 .event-card,
-.ticket-card {
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 12px;
-  margin-bottom: 12px;
+.data-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.event-card h2,
+.event-card h3,
+.data-row h3 {
+  margin-bottom: var(--space-1);
+  font-size: 17px;
+}
+
+.event-card .meta,
+.data-row .meta {
+  color: var(--ink-soft);
+  font-size: 14px;
+}
+
+.event-card .price,
+.data-row .figure {
+  font-family: var(--mono);
+  font-weight: 600;
+  color: var(--text-h);
+  white-space: nowrap;
+}
+
+.ticket-type-list {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-2) 0 var(--space-4);
 }
 
 .ticket-type-list li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-2);
 }
 
 .ticket-type-list input {
   max-width: 80px;
 }
 
+/* ---------- The ticket stub: the one bold element, reserved for real tickets only. ---------- */
+.ticket-card {
+  position: relative;
+  border: 1px solid var(--stub);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+  margin-bottom: var(--space-4);
+  background: var(--paper);
+  box-shadow: var(--shadow);
+}
+
+.ticket-card .ticket-stub-divider {
+  border: none;
+  border-top: 2px dashed var(--stub);
+  margin: var(--space-3) 0;
+}
+
+.ticket-card .ticket-admit {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.4px;
+  color: var(--ink-soft);
+}
+
 .ticket-card code {
   display: block;
-  margin-top: 8px;
-  font-size: 18px;
+  margin-top: var(--space-2);
+  font-size: 16px;
   word-break: break-all;
   overflow-wrap: anywhere;
+}
+
+/* Deliberately no fixed pixel widths below the container, so every page stays usable at 360px. */
+@media (max-width: 480px) {
+  .app-nav {
+    justify-content: flex-start;
+  }
+
+  .session-area {
+    margin-left: auto;
+  }
+
+  h1 {
+    font-size: 26px;
+  }
 }

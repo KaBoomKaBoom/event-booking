@@ -4,7 +4,9 @@ import { EmptyState } from "../../components/RequestState";
 export function AdminPage() {
   return (
     <section aria-labelledby="admin-heading">
-      <h1 id="admin-heading">Administration</h1>
+      <div className="page-header">
+        <h1 id="admin-heading">Administration</h1>
+      </div>
       <EmptyState message="Administration view is not implemented yet." />
     </section>
   );

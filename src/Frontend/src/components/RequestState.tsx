@@ -25,7 +25,7 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
     <div role="alert" className="state state-error">
       <p>{message}</p>
       {onRetry && (
-        <button type="button" onClick={onRetry}>
+        <button type="button" className="btn btn-secondary" onClick={onRetry} style={{ marginTop: "var(--space-3)" }}>
           Try again
         </button>
       )}
