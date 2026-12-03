@@ -49,6 +49,7 @@ builder.Services.AddSingleton<IConnectionMultiplexer>(_ =>
 
 // --- RabbitMQ notification outbox publisher --------------------------------------------------------
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMq"));
+builder.Services.Configure<CsrfAllowedOriginsOptions>(builder.Configuration.GetSection("Cors"));
 builder.Services.AddScoped<INotificationOutboxWriter, EfNotificationOutboxWriter>();
 builder.Services.AddHostedService<RabbitMqNotificationOutboxPublisher>();
 
