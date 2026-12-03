@@ -58,6 +58,20 @@ public sealed class EfEventRepository(CatalogDbContext dbContext) : IEventReposi
         return new PagedResult<Event>(items, criteria.Page, criteria.PageSize, totalCount);
     }
 
+    public async Task<PagedResult<Event>> GetByOwnerAsync(Guid ownerId, int page, int pageSize, CancellationToken cancellationToken)
+    {
+        var query = dbContext.Events.Include(e => e.TicketTypes).Where(e => e.OwnerId == ownerId);
+
+        var totalCount = await query.LongCountAsync(cancellationToken);
+        var items = await query
+            .OrderByDescending(e => e.CreatedAt)
+            .Skip(Math.Max(0, page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(cancellationToken);
+
+        return new PagedResult<Event>(items, page, pageSize, totalCount);
+    }
+
     public async Task AddAsync(Event @event, CancellationToken cancellationToken) =>
         await dbContext.Events.AddAsync(@event, cancellationToken);
 }

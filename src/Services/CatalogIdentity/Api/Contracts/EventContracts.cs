@@ -42,6 +42,15 @@ public sealed record EventSummaryResponse(
     decimal? MaxPrice,
     string? Currency);
 
+public sealed record MyEventSummaryResponse(
+    Guid EventId,
+    string Title,
+    string Status,
+    string Venue,
+    string City,
+    DateTimeOffset StartsAt,
+    DateTimeOffset EndsAt);
+
 public sealed record EventDetailResponse(
     Guid EventId,
     Guid OwnerId,
