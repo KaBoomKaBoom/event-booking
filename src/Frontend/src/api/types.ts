@@ -131,6 +131,10 @@ export interface BookingDetail {
   tickets: TicketSummary[];
 }
 
+export interface CancelRequest {
+  reason: string;
+}
+
 export interface CancelResponse {
   bookingId: string;
   status: BookingStatus;

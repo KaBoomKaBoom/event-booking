@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { apiClient, ApiError } from "../../api/client";
-import type { BookingDetail, PayResponse, PaymentMethod } from "../../api/types";
+import type { BookingDetail, CancelResponse, PayResponse, PaymentMethod } from "../../api/types";
 import { Loading, ErrorState, SuccessPanel } from "../../components/RequestState";
 import { ReservationCountdown } from "../../components/ReservationCountdown";
 import { StatusBadge } from "../../components/StatusBadge";
@@ -28,6 +28,10 @@ export function BookingDetailPage() {
   const [selectedMethod, setSelectedMethod] = useState("");
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [cancelReason, setCancelReason] = useState("");
+  const [showCancelForm, setShowCancelForm] = useState(false);
 
   const loadBooking = useCallback(() => {
     if (!bookingId) return;
@@ -80,6 +84,23 @@ export function BookingDetailPage() {
       setPayError(error instanceof ApiError ? error.problem.detail || error.problem.title : "Payment failed.");
     } finally {
       setPaying(false);
+    }
+  }
+
+  async function handleCancel() {
+    if (!bookingId) return;
+    setCancelError(null);
+    setCancelling(true);
+    try {
+      await apiClient.post<CancelResponse>(`/bookings/${bookingId}/cancel`, { reason: cancelReason });
+      setShowCancelForm(false);
+      loadBooking();
+    } catch (error) {
+      setCancelError(
+        error instanceof ApiError ? error.problem.detail || error.problem.title : "Could not cancel this booking.",
+      );
+    } finally {
+      setCancelling(false);
     }
   }
 
@@ -136,6 +157,38 @@ export function BookingDetailPage() {
               </li>
             ))}
           </ul>
+        </div>
+      )}
+
+      {(booking.status === "Reserved" || booking.status === "Issued") && (
+        <div style={{ marginTop: "var(--space-6)" }}>
+          {!showCancelForm ? (
+            <button type="button" className="btn btn-danger" onClick={() => setShowCancelForm(true)}>
+              Cancel booking
+            </button>
+          ) : (
+            <div>
+              <div className="field">
+                <label htmlFor="cancel-reason">Reason (optional)</label>
+                <input
+                  id="cancel-reason"
+                  type="text"
+                  value={cancelReason}
+                  onChange={(e) => setCancelReason(e.target.value)}
+                  placeholder="e.g. Change of plans"
+                />
+              </div>
+              {cancelError && <ErrorState message={cancelError} onRetry={handleCancel} />}
+              <div className="page-header-actions">
+                <button type="button" className="btn btn-danger" disabled={cancelling} onClick={handleCancel}>
+                  {cancelling ? "Cancelling…" : "Confirm cancellation"}
+                </button>
+                <button type="button" className="btn btn-secondary" disabled={cancelling} onClick={() => setShowCancelForm(false)}>
+                  Never mind
+                </button>
+              </div>
+            </div>
+          )}
         </div>
       )}
 

@@ -55,7 +55,7 @@ roadmap; the frontend's event form no longer offers the dropdown at all and alwa
 | `POST /api/bookings/{id}/pay` | ✅ `BookingDetailPage.tsx` |
 | `GET /api/bookings/mine` | ✅ `BookingsPage.tsx`, `TicketsPage.tsx` |
 | `GET /api/bookings/{id}` | ✅ `BookingDetailPage.tsx`, `TicketsPage.tsx` |
-| `POST /api/bookings/{id}/cancel` | ❌ **No cancel-booking UI anywhere.** A `Reserved` or `Issued` booking can be cancelled via the API (and the full saga — release inventory / refund via Payment / `BookingCancelled` notification — is implemented behind it), but `BookingDetailPage.tsx` only ever offers "Pay now"; there is no cancel button, no refund request flow, nothing. |
+| `POST /api/bookings/{id}/cancel` | ✅ Fixed 2026-12-03 — `BookingDetailPage.tsx` now shows a "Cancel booking" action (with an optional reason input) for `Reserved`/`Issued` bookings. Live-verified both paths: `Reserved` → `Cancelled`; `Issued` → `Refunded` with tickets set to `Cancelled` (the saga's refund-via-original-method step). |
 | `POST /api/tickets/{code}/scan` | ❌ **No check-in/scanning UI at all.** The entire "scan succeeds only once" ticket-validation feature (Organizer/Administrator role-gated) has no corresponding page, button, camera input, or manual-code-entry form anywhere in the frontend. An organizer has no way to actually check attendees in at the door through this app. |
 | `GET /api/internal/bookings/{id}` | 🚫 internal only (correct) |
 
@@ -103,7 +103,7 @@ validation, coarse route policies, rate limiting, correlation IDs"). One thing w
 ## Summary of frontend-facing gaps (backend exists, UI doesn't use it)
 
 1. **Festivals** — create/browse/group-events — entirely unimplemented in the UI (FR-10).
-2. **Booking cancellation** — `POST /api/bookings/{id}/cancel` has no button/flow anywhere.
+2. ~~**Booking cancellation**~~ — **fixed 2026-12-03**, see the `Booking` endpoint table above.
 3. **Ticket check-in/scanning** — `POST /api/tickets/{code}/scan` has no organizer-facing UI.
 4. **Notification preferences** — no settings page for `GET`/`PUT /api/notifications/preferences`.
 5. ~~**Event search filters**~~ — **fixed 2026-12-03.** `category`/`city` are now wired into

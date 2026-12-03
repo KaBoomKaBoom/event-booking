@@ -13,7 +13,7 @@ Vite (`react-ts` template) at `src/Frontend/`, React 19 + TypeScript, React Rout
 - `src/app/` — `App.tsx` (root bootstrap + `BrowserRouter` + route table, now a real `<header class="app-header">`/`<nav>` app shell instead of pipe-separated inline links), `RouteGuard.tsx` (client-side role gating; presentation only, never an authorization boundary — shows a loading state while the session bootstrap is in flight), `NavSession.tsx` (login/register links when signed out; a role chip + logout button when signed in).
 - `src/features/auth/` — `LoginPage.tsx`, `RegisterPage.tsx`.
 - `src/features/events/` — `EventsListPage.tsx` (title/category/city search, Previous/Next pager, loading/empty/error states), `EventDetailPage.tsx` (per-ticket-type quantity inputs, max 6 per CLAUDE.md, reserve action).
-- `src/features/bookings/` — `BookingsPage.tsx` (the signed-in user's bookings), `BookingDetailPage.tsx` (steps 3-5: countdown while `Reserved`, pay, confirmation/tickets).
+- `src/features/bookings/` — `BookingsPage.tsx` (the signed-in user's bookings), `BookingDetailPage.tsx` (steps 3-5: countdown while `Reserved`, pay, confirmation/tickets, cancel action for `Reserved`/`Issued` — added 2026-12-03).
 - `src/features/tickets/` — `TicketsPage.tsx` (all Issued/Used tickets across the user's bookings), `TicketCard.tsx` (shared QR-fallback rendering).
 - `src/features/organizer/` (new) — `OrganizerEventsPage.tsx` (the `/organizer/events` dashboard: lists `GET /events/mine` with status badges and per-row actions — Edit/Publish on a Draft, Cancel with a reason on a Published event, Clone always), `EventFormPage.tsx` (one form for both create and edit; ticket types can only be set at creation — `UpdateEventRequest` has no `ticketTypes` field, so editing shows the existing ticket types read-only).
 - `src/features/reports/ReportsPage.tsx` — event picker sourced from `/events/mine` for Organizer or the public `/events` list for Administrator (fixed 2026-12-03 — see Runtime status log), CSV/PDF format picker, two `<a>` downloads pointing straight at `GET /api/reports/{sales,attendance}` (that endpoint already sets `Content-Disposition: attachment`, so a same-origin navigation downloads with the session cookie attached — no blob/fetch plumbing needed).
@@ -72,6 +72,7 @@ Real calls made by this slice, all through the Gateway (`VITE_GATEWAY_BASE_URL`,
 - `GET /bookings/{id}` — `BookingDetail`. `BookingDetailPage`, polled again after every pay attempt and on countdown expiry.
 - `POST /bookings/{id}/pay` — `{providerFamily,providerToken,idempotencyKey}` → `PayResponse`. `BookingDetailPage` (steps 3-4 of 5); Booking is the saga orchestrator, so this is the only payment call the frontend ever makes — Payment's own endpoints are `/api/internal/*` and never Gateway-routed.
 - `GET /payment-methods` — `PaymentMethod[]`, public. `BookingDetailPage`.
+- `POST /bookings/{id}/cancel` — `{reason}` → `CancelResponse`. `BookingDetailPage` (added 2026-12-03). Shown for `Reserved`/`Issued` only, matching `BookingFacade.CancelAsync`'s allowed source statuses.
 - `GET /events/mine?page=&pageSize=` — `PagedResult<MyEventSummaryResponse>`, Organizer only. `OrganizerEventsPage`, `ReportsPage`'s event picker.
 - `POST /events` — `CreateEventRequest` (title/description/venue/schedule/category/city/admissionMode/ticketTypes[]) → `EventIdResponse`. `EventFormPage` (create mode).
 - `PUT /events/{id}` — `UpdateEventRequest` (no `ticketTypes` — fixed at creation). `EventFormPage` (edit mode).
@@ -105,6 +106,15 @@ Not implemented (explicit scope decision, not a gap): the admin dashboard (Slice
 
 ## Runtime status and update log
 
+- 2026-12-03 — Browser-verification follow-up: `POST /api/bookings/{id}/cancel` existed server-side
+  (full saga behind it — release inventory or refund via the original payment method, then enqueue
+  the notification) with no frontend caller at all. Added a "Cancel booking" action to
+  `BookingDetailPage.tsx`, shown for `Reserved`/`Issued` bookings, with an optional reason input,
+  following the same action/error/reload pattern already used by `OrganizerEventsPage.tsx`'s event
+  cancellation. Live-verified via curl against the running stack: cancelling a `Reserved` booking
+  reaches `Cancelled`; cancelling a paid `Issued` booking reaches `Refunded` with its ticket(s) set to
+  `Cancelled` (the saga's refund path) — in both cases the action correctly disappears once the status
+  leaves `Reserved`/`Issued`.
 - 2026-12-03 — Browser-verification follow-up: `EventDetailPage.tsx` never sent `promoCode` on
   reserve despite `ReserveRequest.promoCode?` already existing and Booking correctly threading it
   through once sent (see `docs/components/booking-service.md`'s matching 2026-12-03 curl-verified
