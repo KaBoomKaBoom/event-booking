@@ -1,5 +1,7 @@
+using EventBooking.BuildingBlocks.Contracts;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
 using Polly;
 using Polly.CircuitBreaker;
 using Polly.Retry;
@@ -15,13 +17,11 @@ public static class InternalRestClientExtensions
     /// (docs/implementation/14-observability-and-resilience.md): 1s timeout, at most 2 retries with
     /// backoff, circuit breaker after repeated failures, fast failure once open.
     /// <para>
-    /// Limitation (documented, not silently resolved): the retry policy below applies uniformly to every
-    /// call made through <typeparamref name="TClient"/>. Per docs/implementation/03-solution-structure-and-conventions.md
-    /// and 04-shared-contracts-and-messaging.md, only idempotent calls (reads, or writes carrying an
-    /// idempotency key) may be safely retried. Callers issuing a non-idempotent command without an
-    /// idempotency key must not rely on this helper's retry behavior being safe; this will be revisited
-    /// once business internal endpoints exist (roadmap phase 4+) and should move to a per-request opt-out
-    /// (e.g. a resilience context flag) rather than being silently assumed safe.
+    /// Retries only apply to calls safe to repeat: GET/HEAD/OPTIONS (always safe), or a request that
+    /// carries <see cref="CorrelationHeaders.IdempotencyKey"/> (the caller has already made the write
+    /// idempotent server-side). A POST/PUT/DELETE without that header is never retried by this handler,
+    /// even on a transient failure, because the handler cannot know whether the server already applied
+    /// the effect of the first attempt.
     /// </para>
     /// </summary>
     public static IHttpClientBuilder AddInternalRestClient<TClient, TImplementation>(
@@ -52,10 +52,13 @@ public static class InternalRestClientExtensions
                 MaxRetryAttempts = 2,
                 BackoffType = DelayBackoffType.Exponential,
                 Delay = TimeSpan.FromMilliseconds(200),
-                ShouldHandle = new PredicateBuilder<HttpResponseMessage>()
-                    .Handle<HttpRequestException>()
-                    .Handle<TimeoutRejectedException>()
-                    .HandleResult(response => (int)response.StatusCode >= 500),
+                ShouldHandle = args =>
+                {
+                    var isTransientFailure = args.Outcome.Exception is HttpRequestException or TimeoutRejectedException
+                        || (args.Outcome.Result is { } response && (int)response.StatusCode >= 500);
+
+                    return ValueTask.FromResult(isTransientFailure && IsSafeToRetry(args.Context));
+                },
             });
 
             // Polly v8 breaks on a failure ratio over a sampling window rather than a raw consecutive
@@ -76,5 +79,20 @@ public static class InternalRestClientExtensions
         });
 
         return httpClientBuilder;
+    }
+
+    /// <summary>GET/HEAD/OPTIONS are always safe; any other method must carry an idempotency key to be retried.</summary>
+    private static bool IsSafeToRetry(ResilienceContext context)
+    {
+        var request = context.GetRequestMessage();
+        if (request is null)
+        {
+            return true;
+        }
+
+        return request.Method == HttpMethod.Get
+            || request.Method == HttpMethod.Head
+            || request.Method == HttpMethod.Options
+            || request.Headers.Contains(CorrelationHeaders.IdempotencyKey);
     }
 }
