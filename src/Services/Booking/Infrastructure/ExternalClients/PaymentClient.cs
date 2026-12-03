@@ -1,5 +1,6 @@
 using System.Net.Http.Json;
 using EventBooking.Booking.Application.Abstractions;
+using EventBooking.BuildingBlocks.Contracts;
 
 namespace EventBooking.Booking.Infrastructure.ExternalClients;
 
@@ -36,7 +37,12 @@ public sealed class PaymentClient(HttpClient httpClient) : IPaymentClient
     {
         var body = new PayRequest(request.BookingId, request.UserId, request.QuoteId, request.ProviderFamily, request.ProviderToken, request.IdempotencyKey);
 
-        using var response = await httpClient.PostAsJsonAsync("/api/internal/payments", body, cancellationToken);
+        // Marks this call retry-safe for InternalRestClientExtensions' resilience handler: the server
+        // treats repeated calls with the same idempotency key as one charge attempt.
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, "/api/internal/payments") { Content = JsonContent.Create(body) };
+        httpRequest.Headers.Add(CorrelationHeaders.IdempotencyKey, request.IdempotencyKey);
+
+        using var response = await httpClient.SendAsync(httpRequest, cancellationToken);
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<PayResponse>(cancellationToken)
             ?? throw new InvalidOperationException("Payment charge response was empty.");
@@ -46,8 +52,13 @@ public sealed class PaymentClient(HttpClient httpClient) : IPaymentClient
 
     public async Task<PaymentRefundResult> RefundAsync(Guid paymentId, string policy, string idempotencyKey, CancellationToken cancellationToken)
     {
-        using var response = await httpClient.PostAsJsonAsync(
-            $"/api/internal/payments/{paymentId}/refund", new RefundRequest(policy, idempotencyKey), cancellationToken);
+        using var httpRequest = new HttpRequestMessage(HttpMethod.Post, $"/api/internal/payments/{paymentId}/refund")
+        {
+            Content = JsonContent.Create(new RefundRequest(policy, idempotencyKey)),
+        };
+        httpRequest.Headers.Add(CorrelationHeaders.IdempotencyKey, idempotencyKey);
+
+        using var response = await httpClient.SendAsync(httpRequest, cancellationToken);
         response.EnsureSuccessStatusCode();
         var result = await response.Content.ReadFromJsonAsync<RefundResponse>(cancellationToken)
             ?? throw new InvalidOperationException("Payment refund response was empty.");
