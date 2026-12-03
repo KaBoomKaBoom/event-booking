@@ -52,6 +52,7 @@ public static class CsrfProtectionExtensions
             Secure = true,
             SameSite = SameSiteMode.Strict,
             Expires = expiresAt,
+            Path = "/",
         });
     }
 }
