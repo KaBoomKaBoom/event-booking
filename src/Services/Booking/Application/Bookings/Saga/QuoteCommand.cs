@@ -6,7 +6,7 @@ namespace EventBooking.Booking.Application.Bookings.Saga;
 
 /// <summary>Saga step 4 (08-booking-service.md): obtain the Payment quote. Nothing is persisted yet, so Undo is a no-op.</summary>
 public sealed class QuoteCommand(
-    BookingOrder booking, IPaymentClient paymentClient, string currency, bool isEarlyBird, string? promoCode) : IBookingSagaCommand
+    BookingOrder booking, IPaymentClient paymentClient, bool isEarlyBird, string? promoCode) : IBookingSagaCommand
 {
     public PaymentQuoteResult? Result { get; private set; }
 
@@ -15,6 +15,18 @@ public sealed class QuoteCommand(
         var lines = booking.Items
             .Select(i => new PaymentQuoteLineRequest(i.TicketTypeId, i.Quantity, i.UnitPrice.Amount))
             .ToList();
+
+        // Payment's Quote model assumes one currency per quote (CLAUDE.md "Money uses decimal(18,2)
+        // and an explicit currency code"); derive it from the booking's own items instead of a
+        // caller-supplied default, since each item already carries the real ticket-type currency.
+        var currencies = booking.Items.Select(i => i.UnitPrice.Currency).Distinct().ToList();
+        if (currencies.Count != 1)
+        {
+            throw new ConflictException(
+                $"Booking {booking.Id} has ticket types in multiple currencies ({string.Join(", ", currencies)}); cannot produce a single quote.");
+        }
+
+        var currency = currencies[0];
 
         try
         {

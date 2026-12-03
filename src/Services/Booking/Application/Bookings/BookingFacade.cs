@@ -33,7 +33,6 @@ public sealed class BookingFacade(
     // successes"). Raised to 20 attempts with jittered backoff so a retry is unlikely to re-collide with
     // the same wave of writers that caused the previous attempt's conflict.
     private const int MaxConcurrencyRetries = 20;
-    private const string DefaultCurrency = "EUR";
 
     public async Task<ReserveResult> ReserveAsync(ReserveCommand command, CancellationToken cancellationToken)
     {
@@ -174,7 +173,7 @@ public sealed class BookingFacade(
         }
 
         var invoker = new BookingCommandInvoker();
-        var quoteCommand = new QuoteCommand(booking, paymentClient, DefaultCurrency, isEarlyBird: false, promoCode: booking.PromoCode);
+        var quoteCommand = new QuoteCommand(booking, paymentClient, isEarlyBird: false, promoCode: booking.PromoCode);
         await invoker.RunAsync(quoteCommand, cancellationToken);
         var quote = quoteCommand.Result!;
         booking.AttachQuote(quote.QuoteId, new Money(quote.Total, quote.Currency));
