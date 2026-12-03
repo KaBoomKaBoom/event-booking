@@ -15,8 +15,8 @@ namespace EventBooking.CatalogIdentity.Infrastructure.Notifications;
 /// notification queue with publisher confirms, marking each row published only once the broker confirms
 /// (CLAUDE.md "Notification publishers use durable messages and publisher confirms"). Rows that fail
 /// past <see cref="MaxAttempts"/> are left unpublished with their last error recorded rather than
-/// retried forever ("dead-lettered" at the outbox level; no RabbitMQ DLX is configured yet, which is a
-/// documented gap — see docs/components/catalog-identity-service.md).
+/// retried forever (an outbox-level dead letter, distinct from the broker-level DLX
+/// <see cref="RabbitMqTopology"/> configures for messages that fail after leaving the outbox).
 /// </summary>
 public sealed class RabbitMqNotificationOutboxPublisher(
     IServiceScopeFactory scopeFactory,
@@ -125,7 +125,7 @@ public sealed class RabbitMqNotificationOutboxPublisher(
 
         _connection = await factory.CreateConnectionAsync(cancellationToken);
         _channel = await _connection.CreateChannelAsync(new CreateChannelOptions(publisherConfirmationsEnabled: true, publisherConfirmationTrackingEnabled: true), cancellationToken);
-        await _channel.QueueDeclareAsync(options.Value.QueueName, durable: true, exclusive: false, autoDelete: false, cancellationToken: cancellationToken);
+        await RabbitMqTopology.DeclareAsync(_channel, options.Value.QueueName, cancellationToken);
 
         return _channel;
     }
