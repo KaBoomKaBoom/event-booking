@@ -132,6 +132,9 @@ export function OrganizerEventsPage() {
                         Cancel
                       </button>
                     )}
+                    <Link to={`/organizer/events/${event.eventId}/promo-codes`} className="btn btn-secondary">
+                      Promo codes
+                    </Link>
                     <button
                       type="button"
                       className="btn btn-link"

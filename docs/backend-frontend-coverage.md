@@ -72,8 +72,8 @@ no self-service way to cancel; an organizer has no way to scan tickets at an eve
 | `POST /api/internal/payments/quote` | 🚫 internal only — Booking calls this server-side as part of the pay saga; the frontend never sees a quote directly (it computes its own client-side *estimate* from ticket prices, explicitly labeled "final price confirmed at payment" in `EventDetailPage.tsx`) |
 | `POST /api/internal/payments` (charge) | 🚫 internal only, reached indirectly via Booking's `/pay` (correct) |
 | `POST /api/internal/payments/{id}/refund` | 🚫 internal only, reached indirectly via Booking's `/cancel` — **but since the frontend never calls `/cancel` (see above), this refund path is never exercised through the UI at all today** |
-| `POST /api/promo-codes` (create) | ❌ Implemented 2026-12-03 (`docs/components/payment-service.md`) — organizer-scoped create, ownership-checked against Catalog. **No frontend caller exists yet**: no organizer-facing promo-code management UI anywhere. |
-| `GET /api/promo-codes?eventId=` (list) | ❌ Same — implemented, but no UI reads it. |
+| `POST /api/promo-codes` (create) | ✅ Fixed 2026-12-03 — new `PromoCodesPage.tsx` at `/organizer/events/{eventId}/promo-codes`, linked from each row of `OrganizerEventsPage.tsx`. |
+| `GET /api/promo-codes?eventId=` (list) | ✅ Same page. Live-verified end-to-end: created a percentage code (`consumedUses: 0`), reserved and paid for a ticket with it, re-listed and confirmed `consumedUses: 1`. |
 
 ## Notification & Reporting Service
 
@@ -96,9 +96,8 @@ No business functionality of its own (by design — "stateless: routing, cookie 
 validation, coarse route policies, rate limiting, correlation IDs"). One thing worth noting:
 
 - The Gateway's route table (`appsettings.json`) declares `promo-codes-route` pointing at the
-  Payment cluster. As of 2026-12-03 this is no longer dead configuration — Payment's
-  `PromoCodesController` now handles `/api/promo-codes/*` — but the frontend still never calls it
-  (see the Payment Service table above).
+  Payment cluster. As of 2026-12-03 Payment's `PromoCodesController` handles `/api/promo-codes/*`
+  and, as of the same date, the frontend calls it too (see the Payment Service table above).
 
 ## Summary of frontend-facing gaps (backend exists, UI doesn't use it)
 
@@ -112,12 +111,10 @@ validation, coarse route policies, rate limiting, correlation IDs"). One thing w
    verified by a browser-based check (`docs/backend-frontend-coverage-verification.md`), which also
    caught that the search placeholder promised fuzzy category/city matching the backend didn't
    actually do — fixed on both sides.
-6. **Promo codes** — two distinct missing pieces, both now backed by a working API:
-   (a) no organizer-facing UI to create or list a promo code (`POST`/`GET /api/promo-codes`) — still
-   open; (b) ~~`POST /api/bookings`'s `promoCode` field was never populated by the UI~~ — **fixed
-   2026-12-03**: `EventDetailPage.tsx` now has a "Promo code (optional)" input sent as `promoCode` on
-   reserve, matching the already-working server-side flow (see `docs/components/booking-service.md`'s
-   2026-12-03 entry for the curl-verified discount-applied proof).
+6. ~~**Promo codes**~~ — **fixed 2026-12-03, both pieces.** (a) `PromoCodesPage.tsx` now lets an
+   organizer create/list promo codes (`POST`/`GET /api/promo-codes`); (b) `EventDetailPage.tsx` now
+   has a "Promo code (optional)" input sent as `promoCode` on reserve. Both ends verified together
+   end-to-end: created a code, reserved and paid with it, confirmed `consumedUses` incremented.
 
 ## Summary of backend-side gaps (surfaced by this comparison, not frontend's fault)
 

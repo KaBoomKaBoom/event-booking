@@ -166,6 +166,39 @@ export interface UpdatePreferencesRequest {
   phoneNumber?: string | null;
 }
 
+export type PromoDiscountType = "Percentage" | "FixedAmount";
+
+export interface CreatePromoCodeRequest {
+  code: string;
+  discountType: PromoDiscountType;
+  percentageValue?: number | null;
+  fixedAmountValue?: number | null;
+  fixedAmountCurrency?: string | null;
+  eventId?: string | null;
+  startsAt: string;
+  endsAt: string;
+  maxUses: number;
+}
+
+export interface PromoCodeIdResponse {
+  promoCodeId: string;
+}
+
+export interface PromoCodeResponse {
+  promoCodeId: string;
+  code: string;
+  discountType: PromoDiscountType;
+  percentageValue: number | null;
+  fixedAmountValue: number | null;
+  fixedAmountCurrency: string | null;
+  eventId: string | null;
+  startsAt: string;
+  endsAt: string;
+  active: boolean;
+  maxUses: number;
+  consumedUses: number;
+}
+
 export type EventStatus = "Draft" | "Published" | "Cancelled";
 
 export interface MyEventSummary {

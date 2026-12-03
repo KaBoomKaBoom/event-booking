@@ -15,7 +15,7 @@ Vite (`react-ts` template) at `src/Frontend/`, React 19 + TypeScript, React Rout
 - `src/features/events/` — `EventsListPage.tsx` (title/category/city search, Previous/Next pager, loading/empty/error states), `EventDetailPage.tsx` (per-ticket-type quantity inputs, max 6 per CLAUDE.md, reserve action).
 - `src/features/bookings/` — `BookingsPage.tsx` (the signed-in user's bookings), `BookingDetailPage.tsx` (steps 3-5: countdown while `Reserved`, pay, confirmation/tickets, cancel action for `Reserved`/`Issued` — added 2026-12-03).
 - `src/features/tickets/` — `TicketsPage.tsx` (all Issued/Used tickets across the user's bookings), `TicketCard.tsx` (shared QR-fallback rendering).
-- `src/features/organizer/` (new) — `OrganizerEventsPage.tsx` (the `/organizer/events` dashboard: lists `GET /events/mine` with status badges and per-row actions — Edit/Publish on a Draft, Cancel with a reason on a Published event, Clone always), `EventFormPage.tsx` (one form for both create and edit; ticket types can only be set at creation — `UpdateEventRequest` has no `ticketTypes` field, so editing shows the existing ticket types read-only), `TicketScanPage.tsx` (manual-entry door check-in at `/organizer/scan`, Organizer/Administrator — added 2026-12-03).
+- `src/features/organizer/` (new) — `OrganizerEventsPage.tsx` (the `/organizer/events` dashboard: lists `GET /events/mine` with status badges and per-row actions — Edit/Publish on a Draft, Cancel with a reason on a Published event, Clone always), `EventFormPage.tsx` (one form for both create and edit; ticket types can only be set at creation — `UpdateEventRequest` has no `ticketTypes` field, so editing shows the existing ticket types read-only), `TicketScanPage.tsx` (manual-entry door check-in at `/organizer/scan`, Organizer/Administrator — added 2026-12-03), `PromoCodesPage.tsx` (create/list promo codes per event at `/organizer/events/:eventId/promo-codes`, linked from each `OrganizerEventsPage` row — added 2026-12-03).
 - `src/features/reports/ReportsPage.tsx` — event picker sourced from `/events/mine` for Organizer or the public `/events` list for Administrator (fixed 2026-12-03 — see Runtime status log), CSV/PDF format picker, two `<a>` downloads pointing straight at `GET /api/reports/{sales,attendance}` (that endpoint already sets `Content-Disposition: attachment`, so a same-origin navigation downloads with the session cookie attached — no blob/fetch plumbing needed).
 - `src/features/admin/AdminPage.tsx` — email-substring search (client-side guards the same 2-character minimum the backend enforces, purely to avoid a round trip for an obviously-too-short query — the backend's own `400` is still the real check) plus an inline "Approve as organizer" action per unapproved result, with an optimistic local-state update on success rather than a full re-search.
 - `src/features/settings/PreferencesPage.tsx` (new 2026-12-03) — `/settings`, any authenticated role. Email is shown read-only (`UpdatePreferencesRequest` has no email fields — mandatory per CLAUDE.md); SMS/push toggles plus a phone-number input, saved via a single `PUT`.
@@ -76,6 +76,8 @@ Real calls made by this slice, all through the Gateway (`VITE_GATEWAY_BASE_URL`,
 - `POST /bookings/{id}/cancel` — `{reason}` → `CancelResponse`. `BookingDetailPage` (added 2026-12-03). Shown for `Reserved`/`Issued` only, matching `BookingFacade.CancelAsync`'s allowed source statuses.
 - `POST /tickets/{code}/scan` — no body → `ScanResponse`. `TicketScanPage` (added 2026-12-03), Organizer/Administrator only.
 - `GET`/`PUT /notifications/preferences` — `PreferencesResponse` / `{smsEnabled,pushEnabled,phoneNumber?}` → `PreferencesResponse`. `PreferencesPage` (added 2026-12-03), any authenticated role.
+- `POST /promo-codes` — `CreatePromoCodeRequest` → `PromoCodeIdResponse`. `PromoCodesPage` (added 2026-12-03), Organizer/Administrator.
+- `GET /promo-codes?eventId=` — `PromoCodeResponse[]` (bare array, not `PagedResult`). `PromoCodesPage`.
 - `GET /events/mine?page=&pageSize=` — `PagedResult<MyEventSummaryResponse>`, Organizer only. `OrganizerEventsPage`, `ReportsPage`'s event picker.
 - `POST /events` — `CreateEventRequest` (title/description/venue/schedule/category/city/admissionMode/ticketTypes[]) → `EventIdResponse`. `EventFormPage` (create mode).
 - `PUT /events/{id}` — `UpdateEventRequest` (no `ticketTypes` — fixed at creation). `EventFormPage` (edit mode).
@@ -109,6 +111,15 @@ Not implemented (explicit scope decision, not a gap): the admin dashboard (Slice
 
 ## Runtime status and update log
 
+- 2026-12-03 — Browser-verification follow-up: `POST`/`GET /api/promo-codes` existed server-side
+  (Organizer/Administrator, ownership-checked against Catalog) with no frontend caller — the last
+  of the frontend-coverage gaps from this follow-up pass. Added `PromoCodesPage.tsx` at
+  `/organizer/events/:eventId/promo-codes`, linked from a new "Promo codes" button on each
+  `OrganizerEventsPage.tsx` row; lists existing codes (code, discount, validity window,
+  consumed/max uses) and a create form toggling between percentage and fixed-amount fields.
+  Live-verified the full loop against the running stack: created a 15%-off code
+  (`consumedUses: 0`), reserved and paid for a ticket on that event using the code via
+  `EventDetailPage`'s promo input (Slice 5), re-listed the code and confirmed `consumedUses: 1`.
 - 2026-12-03 — Browser-verification follow-up: `GET`/`PUT /api/notifications/preferences` existed
   server-side with no frontend caller; `/settings` didn't exist at all (no route, no page, no nav
   link). Added `PreferencesPage.tsx` at `/settings` for any authenticated role, with a universally

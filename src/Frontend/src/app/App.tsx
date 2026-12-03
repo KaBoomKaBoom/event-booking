@@ -12,6 +12,7 @@ import { AdminPage } from "../features/admin/AdminPage";
 import { OrganizerEventsPage } from "../features/organizer/OrganizerEventsPage";
 import { EventFormPage } from "../features/organizer/EventFormPage";
 import { TicketScanPage } from "../features/organizer/TicketScanPage";
+import { PromoCodesPage } from "../features/organizer/PromoCodesPage";
 import { PreferencesPage } from "../features/settings/PreferencesPage";
 import { RouteGuard } from "./RouteGuard";
 import { NavSession } from "./NavSession";
@@ -146,6 +147,14 @@ export function App() {
               element={
                 <RouteGuard allow={["Organizer", "Administrator"]}>
                   <TicketScanPage />
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/organizer/events/:eventId/promo-codes"
+              element={
+                <RouteGuard allow={["Organizer", "Administrator"]}>
+                  <PromoCodesPage />
                 </RouteGuard>
               }
             />
