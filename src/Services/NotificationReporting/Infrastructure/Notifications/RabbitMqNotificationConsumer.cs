@@ -15,8 +15,9 @@ namespace EventBooking.NotificationReporting.Infrastructure.Notifications;
 /// consumer"). Acks only after <see cref="NotificationMessageProcessor"/> commits the dedup row and
 /// every subscriber side effect in one transaction — so a crash between delivery and commit leaves the
 /// message unacked and it is redelivered, never silently lost. A message that throws after that point is
-/// nacked without requeue; no dead-letter exchange is configured yet (documented gap, symmetric with the
-/// outbox publishers' same gap on the producer side).
+/// nacked without requeue; <see cref="RabbitMqTopology"/> configures the main queue's dead-letter
+/// exchange, so a nacked-without-requeue message lands in <c>{queueName}.dlq</c> for manual inspection
+/// and replay rather than being dropped.
 /// </summary>
 public sealed class RabbitMqNotificationConsumer(
     IServiceScopeFactory scopeFactory, IOptions<RabbitMqOptions> options, ILogger<RabbitMqNotificationConsumer> logger) : BackgroundService
@@ -61,7 +62,7 @@ public sealed class RabbitMqNotificationConsumer(
 
         _connection = await factory.CreateConnectionAsync(stoppingToken);
         _channel = await _connection.CreateChannelAsync(cancellationToken: stoppingToken);
-        await _channel.QueueDeclareAsync(options.Value.QueueName, durable: true, exclusive: false, autoDelete: false, cancellationToken: stoppingToken);
+        await RabbitMqTopology.DeclareAsync(_channel, options.Value.QueueName, stoppingToken);
         await _channel.BasicQosAsync(0, 10, false, stoppingToken);
 
         var consumer = new AsyncEventingBasicConsumer(_channel);

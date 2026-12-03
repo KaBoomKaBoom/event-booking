@@ -94,7 +94,7 @@ Implements, in this slice: FR-level reservation/saga behavior described in 08-bo
 
 - **Concurrency load test** (200 parallel requests against 50 units → exactly 50 successes, zero oversell) has not been executed — EF's optimistic-concurrency retry loop (bounded at 3 attempts in `BookingFacade.ReserveAsync`) is implemented and reasoned through, not load-tested, per CLAUDE.md's "manual implementation review only" phase.
 - **Numbered seating** is not implemented — only general-admission `InventoryBucket` quantities.
-- **No RabbitMQ dead-letter exchange** — exhausted outbox rows are left unpublished with `LastError` recorded, same documented gap as Catalog & Identity.
+- ~~No RabbitMQ dead-letter exchange~~ — fixed 2026-12-03: `RabbitMqTopology.DeclareAsync` (shared by every producer/consumer against this queue) configures `platform.notifications.v1` with `x-dead-letter-exchange` pointing at a durable `platform.notifications.v1.dlx`/`.dlq` pair. Outbox rows exhausted *before* ever reaching the broker (10 publish attempts) are a separate, still-unavoidable outbox-level dead letter — `LastError` recorded, left unpublished.
 - ~~No readiness-tagged health checks~~ — fixed 2026-12-03: `/ready` now runs `PostgresHealthCheck`/`RabbitMqHealthCheck` (`Infrastructure/Health/`).
 - **Refund-policy thresholds** (7-day/1-day) are a proposed default, not an approved decision — flagged for confirmation if a stricter policy is required.
 - **`GET /api/bookings/{id}` and `GET /api/bookings/mine`** are not part of the spec's named Facade operations (Reserve/Cancel/Scan/ConfirmPayment); added to the same `BookingFacade` as read-only convenience methods rather than a second entry point, since they share the same repository dependency.
