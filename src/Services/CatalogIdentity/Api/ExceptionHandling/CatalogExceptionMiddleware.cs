@@ -23,6 +23,7 @@ public sealed class CatalogExceptionMiddleware(RequestDelegate next)
         {
             var (status, code) = ex switch
             {
+                ValidationFailedException => (StatusCodes.Status400BadRequest, "validation_failed"),
                 AuthenticationFailedException or AccountLockedOutException => (StatusCodes.Status401Unauthorized, "unauthorized"),
                 ForbiddenException => (StatusCodes.Status403Forbidden, "forbidden"),
                 NotFoundException => (StatusCodes.Status404NotFound, "not_found"),

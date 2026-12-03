@@ -21,3 +21,6 @@ public sealed class NotFoundException(string message) : CatalogApplicationExcept
 
 /// <summary>Maps to 409: a uniqueness or state/idempotency conflict (e.g. duplicate email).</summary>
 public sealed class ConflictException(string message) : CatalogApplicationException(message);
+
+/// <summary>Maps to 400: a request-shape failure that isn't a domain/state conflict (e.g. a too-short search term).</summary>
+public sealed class ValidationFailedException(string message) : CatalogApplicationException(message);

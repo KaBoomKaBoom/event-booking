@@ -13,6 +13,13 @@ public sealed class EfUserRepository(CatalogDbContext dbContext) : IUserReposito
     public Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken) =>
         dbContext.Users.SingleOrDefaultAsync(u => u.Id == id, cancellationToken);
 
+    public async Task<IReadOnlyList<User>> SearchByEmailAsync(string emailSubstring, int limit, CancellationToken cancellationToken) =>
+        await dbContext.Users
+            .Where(u => EF.Functions.ILike(u.NormalizedEmail, $"%{emailSubstring}%"))
+            .OrderBy(u => u.NormalizedEmail)
+            .Take(limit)
+            .ToListAsync(cancellationToken);
+
     public async Task AddAsync(User user, CancellationToken cancellationToken) =>
         await dbContext.Users.AddAsync(user, cancellationToken);
 }
