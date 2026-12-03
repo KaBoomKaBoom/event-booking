@@ -151,6 +151,21 @@ export interface PaymentMethod {
   displayName: string;
 }
 
+export interface PreferencesResponse {
+  userId: string;
+  emailAddress: string;
+  phoneNumber: string | null;
+  emailEnabled: boolean;
+  smsEnabled: boolean;
+  pushEnabled: boolean;
+}
+
+export interface UpdatePreferencesRequest {
+  smsEnabled: boolean;
+  pushEnabled: boolean;
+  phoneNumber?: string | null;
+}
+
 export type EventStatus = "Draft" | "Published" | "Cancelled";
 
 export interface MyEventSummary {

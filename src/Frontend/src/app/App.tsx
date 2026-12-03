@@ -12,6 +12,7 @@ import { AdminPage } from "../features/admin/AdminPage";
 import { OrganizerEventsPage } from "../features/organizer/OrganizerEventsPage";
 import { EventFormPage } from "../features/organizer/EventFormPage";
 import { TicketScanPage } from "../features/organizer/TicketScanPage";
+import { PreferencesPage } from "../features/settings/PreferencesPage";
 import { RouteGuard } from "./RouteGuard";
 import { NavSession } from "./NavSession";
 import { NotFoundPage } from "./NotFoundPage";
@@ -70,6 +71,9 @@ export function App() {
               <li>
                 <Link to="/tickets">My tickets</Link>
               </li>
+              <li>
+                <Link to="/settings">Settings</Link>
+              </li>
               <RoleNavLinks />
             </ul>
             <NavSession />
@@ -126,6 +130,14 @@ export function App() {
               element={
                 <RouteGuard allow={["Organizer"]}>
                   <EventFormPage />
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/settings"
+              element={
+                <RouteGuard allow={["Attendee", "Organizer", "Administrator"]}>
+                  <PreferencesPage />
                 </RouteGuard>
               }
             />

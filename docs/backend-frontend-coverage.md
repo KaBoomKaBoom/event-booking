@@ -81,8 +81,8 @@ no self-service way to cancel; an organizer has no way to scan tickets at an eve
 |---|---|
 | `GET /api/reports/sales` | ✅ `ReportsPage.tsx` (same-origin `<a href>` download, not fetch — correct for a file-attachment response) |
 | `GET /api/reports/attendance` | ✅ `ReportsPage.tsx` |
-| `GET /api/notifications/preferences` | ❌ **No notification-preferences UI.** The backend has a full preferences read/update model (email mandatory, SMS/push optional-and-simulated per CLAUDE.md), but nothing in the frontend ever reads or displays a user's current preferences. |
-| `PUT /api/notifications/preferences` | ❌ Same — no settings page exists for a user to change their notification channels or contact copies. |
+| `GET /api/notifications/preferences` | ✅ Fixed 2026-12-03 — new `PreferencesPage.tsx` at `/settings` (any authenticated role). |
+| `PUT /api/notifications/preferences` | ✅ Fixed 2026-12-03 — same page; live-verified a save round-trips correctly on a fresh `GET`. |
 
 RabbitMQ-delivered notifications themselves (`UserRegistered`, `EventCancelled`, `TicketIssued`,
 `BookingCancelled`, `PaymentFailed`, `RefundCompleted`) are backend-to-backend only by architecture
@@ -105,7 +105,7 @@ validation, coarse route policies, rate limiting, correlation IDs"). One thing w
 1. **Festivals** — create/browse/group-events — entirely unimplemented in the UI (FR-10).
 2. ~~**Booking cancellation**~~ — **fixed 2026-12-03**, see the `Booking` endpoint table above.
 3. ~~**Ticket check-in/scanning**~~ — **fixed 2026-12-03**, see the `Booking` endpoint table above.
-4. **Notification preferences** — no settings page for `GET`/`PUT /api/notifications/preferences`.
+4. ~~**Notification preferences**~~ — **fixed 2026-12-03**, see the `Notification & Reporting` endpoint table above.
 5. ~~**Event search filters**~~ — **fixed 2026-12-03.** `category`/`city` are now wired into
    `EventsListPage.tsx` alongside `search`, and a pager was added (see
    `docs/components/frontend.md`/`catalog-identity-service.md`'s 2026-12-03 entries). Found and
