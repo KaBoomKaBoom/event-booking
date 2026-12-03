@@ -2,7 +2,9 @@ using EventBooking.BuildingBlocks.Observability;
 using EventBooking.Payment.Api.ExceptionHandling;
 using EventBooking.Payment.Application.Abstractions;
 using EventBooking.Payment.Application.Payments;
+using EventBooking.Payment.Application.Promotions;
 using EventBooking.Payment.Domain.Providers;
+using EventBooking.Payment.Infrastructure.ExternalClients;
 using EventBooking.Payment.Infrastructure.Health;
 using EventBooking.Payment.Infrastructure.Persistence;
 using EventBooking.Payment.Infrastructure.Pricing;
@@ -20,6 +22,11 @@ builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddServiceObservability();
 builder.Services.AddInternalServiceCredentials(builder.Configuration);
+
+builder.Services
+    .AddAuthentication(ForwardedIdentityAuthenticationOptions.SchemeName)
+    .AddScheme<ForwardedIdentityAuthenticationOptions, ForwardedIdentityAuthenticationHandler>(ForwardedIdentityAuthenticationOptions.SchemeName, _ => { });
+builder.Services.AddAuthorization();
 
 builder.Services.Configure<PricingOptions>(builder.Configuration.GetSection(PricingOptions.SectionName));
 builder.Services.Configure<ProviderSimulationOptions>(builder.Configuration.GetSection(ProviderSimulationOptions.SectionName));
@@ -48,6 +55,10 @@ builder.Services.AddSingleton<IPaymentProviderFactoryResolver, PaymentProviderFa
 builder.Services.AddScoped<GetQuoteHandler>();
 builder.Services.AddScoped<CreatePaymentHandler>();
 builder.Services.AddScoped<RefundPaymentHandler>();
+builder.Services.AddScoped<CreatePromoCodeHandler>();
+builder.Services.AddScoped<ListPromoCodesHandler>();
+
+builder.Services.AddInternalRestClient<ICatalogEventClient, CatalogEventClient>(builder.Configuration, "ServiceCredentials:CatalogBaseUrl");
 
 builder.Services.AddHealthChecks()
     .AddCheck<PostgresHealthCheck>("postgres", tags: [ServiceObservabilityExtensions.ReadinessTag]);
@@ -69,6 +80,7 @@ app.UseServiceObservability();
 app.UsePaymentExceptionHandling();
 app.UseServiceCredentialValidation();
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();

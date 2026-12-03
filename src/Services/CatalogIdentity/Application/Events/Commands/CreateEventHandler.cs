@@ -24,6 +24,16 @@ public sealed class CreateEventHandler(
             throw new ForbiddenException("Only an approved organizer can create events.");
         }
 
+        // Booking (the authoritative inventory owner, CLAUDE.md "Business ownership") only implements
+        // general-admission InventoryBucket quantities - numbered-seat inventory is explicitly deferred
+        // per the roadmap ("Implement optional seating... only after the Must vertical slice"). Rejecting
+        // NumberedSeats here prevents creating an event whose admission mode implies a capability
+        // (seat-level inventory/assignment) that silently never actually applies at booking time.
+        if (command.AdmissionMode == AdmissionMode.NumberedSeats)
+        {
+            throw new ValidationFailedException("Numbered-seat admission is not yet supported; create this event as General admission.");
+        }
+
         var now = clock.UtcNow;
         var builder = new EventBuilder()
             .ForOwner(owner.Id)

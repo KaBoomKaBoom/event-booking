@@ -13,6 +13,9 @@ public sealed class EfPromoCodeRepository(PaymentDbContext dbContext) : IPromoCo
     public Task<PromoCode?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         dbContext.PromoCodes.FirstOrDefaultAsync(p => p.Id == id, cancellationToken);
 
+    public Task<List<PromoCode>> GetByEventIdAsync(Guid eventId, CancellationToken cancellationToken = default) =>
+        dbContext.PromoCodes.Where(p => p.EventId == eventId).ToListAsync(cancellationToken);
+
     public async Task AddAsync(PromoCode promoCode, CancellationToken cancellationToken = default) =>
         await dbContext.PromoCodes.AddAsync(promoCode, cancellationToken);
 }

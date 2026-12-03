@@ -8,6 +8,9 @@ public interface IPromoCodeRepository
 
     Task<PromoCode?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
+    /// <summary>Promo codes scoped to one event — backs the organizer-facing <c>GET /api/promo-codes</c> list.</summary>
+    Task<List<PromoCode>> GetByEventIdAsync(Guid eventId, CancellationToken cancellationToken = default);
+
     Task AddAsync(PromoCode promoCode, CancellationToken cancellationToken = default);
 }
 

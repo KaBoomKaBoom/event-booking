@@ -26,12 +26,20 @@ public sealed class BookingOrder
     public DateTimeOffset ExpiresAt { get; private set; }
     public int Version { get; private set; }
 
+    /// <summary>
+    /// The code validated by the reservation Chain of Responsibility's PromoCodeHandler, carried
+    /// forward so ConfirmPaymentAsync's quote step actually applies it (previously discarded after
+    /// reservation - the quote was always built with promoCode: null, so a validated code never
+    /// affected the charged price).
+    /// </summary>
+    public string? PromoCode { get; private init; }
+
     public IReadOnlyList<BookingItem> Items => _items;
     public IReadOnlyList<Ticket> Tickets => _tickets;
 
     private BookingOrder() { }
 
-    public static BookingOrder CreateReserved(Guid userId, Guid eventId, IReadOnlyCollection<BookingItem> items, DateTimeOffset now, TimeSpan holdDuration)
+    public static BookingOrder CreateReserved(Guid userId, Guid eventId, IReadOnlyCollection<BookingItem> items, DateTimeOffset now, TimeSpan holdDuration, string? promoCode = null)
     {
         if (items.Count == 0)
         {
@@ -47,6 +55,7 @@ public sealed class BookingOrder
             PaymentStatus = BookingPaymentStatus.Pending,
             CreatedAt = now,
             ExpiresAt = now.Add(holdDuration),
+            PromoCode = promoCode,
         };
 
         foreach (var item in items)

@@ -32,7 +32,9 @@ export function EventFormPage() {
   const [endsAt, setEndsAt] = useState("");
   const [category, setCategory] = useState("");
   const [city, setCity] = useState("");
-  const [admissionMode, setAdmissionMode] = useState<CreateEventRequest["admissionMode"]>("GeneralAdmission");
+  // Numbered-seat admission is not offered in this form - see the comment near the removed selector
+  // below. The backend still requires the field, so it's always sent as GeneralAdmission.
+  const admissionMode: CreateEventRequest["admissionMode"] = "GeneralAdmission";
   const [ticketTypes, setTicketTypes] = useState<TicketTypeRequest[]>([{ ...emptyTicketType }]);
 
   const [submitting, setSubmitting] = useState(false);
@@ -142,18 +144,12 @@ export function EventFormPage() {
 
         {!isEdit && (
           <>
-            <div className="field">
-              <label htmlFor="admissionMode">Admission mode</label>
-              <select
-                id="admissionMode"
-                value={admissionMode}
-                onChange={(e) => setAdmissionMode(e.target.value as CreateEventRequest["admissionMode"])}
-              >
-                <option value="GeneralAdmission">General admission</option>
-                <option value="NumberedSeats">Numbered seats</option>
-              </select>
-            </div>
-
+            {/*
+              Numbered-seat admission is not offered: Booking (the authoritative inventory owner)
+              only implements general-admission quantities, and the backend now rejects
+              NumberedSeats at creation (CreateEventHandler) rather than silently accepting a mode
+              it can't actually enforce. admissionMode stays fixed at "GeneralAdmission".
+            */}
             <h2>Ticket types</h2>
             {ticketTypes.map((ticketType, index) => (
               <fieldset key={index} className="field" style={{ border: "1px solid var(--stub)", borderRadius: "var(--radius-sm)", padding: "var(--space-3)" }}>

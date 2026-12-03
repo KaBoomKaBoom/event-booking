@@ -112,7 +112,7 @@ public sealed class BookingFacade(
             .Select(i => BookingItem.Create(Guid.Empty, i.TicketTypeId, i.Quantity, new Money(catalogTicketTypes[i.TicketTypeId].Price, catalogTicketTypes[i.TicketTypeId].Currency)))
             .ToList();
 
-        var booking = BookingOrder.CreateReserved(command.UserId, command.EventId, items, now, reservationConfig.HoldDuration);
+        var booking = BookingOrder.CreateReserved(command.UserId, command.EventId, items, now, reservationConfig.HoldDuration, command.PromoCode);
         await bookingRepository.AddAsync(booking, cancellationToken);
 
         await SaveChangesTranslatingConcurrencyAsync(cancellationToken);
@@ -174,7 +174,7 @@ public sealed class BookingFacade(
         }
 
         var invoker = new BookingCommandInvoker();
-        var quoteCommand = new QuoteCommand(booking, paymentClient, DefaultCurrency, isEarlyBird: false, promoCode: null);
+        var quoteCommand = new QuoteCommand(booking, paymentClient, DefaultCurrency, isEarlyBird: false, promoCode: booking.PromoCode);
         await invoker.RunAsync(quoteCommand, cancellationToken);
         var quote = quoteCommand.Result!;
         booking.AttachQuote(quote.QuoteId, new Money(quote.Total, quote.Currency));

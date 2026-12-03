@@ -140,6 +140,7 @@ services:
       ASPNETCORE_ENVIRONMENT: Development
       ConnectionStrings__PaymentDb: Host=postgres;Port=5432;Database=${PAYMENT_DB_NAME};Username=${PAYMENT_DB_USER};Password=${PAYMENT_DB_PASSWORD}
       ServiceCredentials__Inbound: ${INTERNAL_SERVICE_CREDENTIAL}
+      ServiceCredentials__CatalogBaseUrl: http://catalog-identity-api:8080
     depends_on:
       postgres:
         condition: service_healthy

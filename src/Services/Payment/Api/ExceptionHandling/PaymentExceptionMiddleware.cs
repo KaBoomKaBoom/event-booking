@@ -22,6 +22,7 @@ public sealed class PaymentExceptionMiddleware(RequestDelegate next)
             {
                 ValidationFailedException or DomainValidationException => (StatusCodes.Status400BadRequest, "validation_failed"),
                 ResourceNotFoundException => (StatusCodes.Status404NotFound, "not_found"),
+                ForbiddenException => (StatusCodes.Status403Forbidden, "forbidden"),
                 ConflictException or InvalidStateTransitionException => (StatusCodes.Status409Conflict, "conflict"),
                 _ => (0, string.Empty),
             };

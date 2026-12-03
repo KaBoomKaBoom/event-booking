@@ -26,6 +26,7 @@ public sealed class BookingDbContext(DbContextOptions<BookingDbContext> options)
             cfg.ToTable("bookings");
             cfg.HasKey(b => b.Id);
             cfg.Property(b => b.Version).IsConcurrencyToken();
+            cfg.Property(b => b.PromoCode).HasMaxLength(64);
 
             cfg.ComplexProperty(b => b.Total, money =>
             {

@@ -81,6 +81,10 @@ namespace EventBooking.Booking.Infrastructure.Persistence.Migrations
                     b.Property<int>("PaymentStatus")
                         .HasColumnType("integer");
 
+                    b.Property<string>("PromoCode")
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
                     b.Property<Guid?>("QuoteId")
                         .HasColumnType("uuid");
 

@@ -20,3 +20,14 @@ public sealed record RefundRequest(string Policy, string IdempotencyKey);
 public sealed record RefundResponse(Guid RefundId, bool Success, decimal Amount, string Currency, string? FailureReasonCode);
 
 public sealed record PaymentMethodResponse(string Family, string DisplayName);
+
+public sealed record CreatePromoCodeRequest(
+    string Code, string DiscountType, decimal? PercentageValue, decimal? FixedAmountValue,
+    string? FixedAmountCurrency, Guid? EventId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, int MaxUses);
+
+public sealed record PromoCodeIdResponse(Guid PromoCodeId);
+
+public sealed record PromoCodeResponse(
+    Guid PromoCodeId, string Code, string DiscountType, decimal? PercentageValue, decimal? FixedAmountValue,
+    string? FixedAmountCurrency, Guid? EventId, DateTimeOffset StartsAt, DateTimeOffset EndsAt, bool Active,
+    int MaxUses, int ConsumedUses);
