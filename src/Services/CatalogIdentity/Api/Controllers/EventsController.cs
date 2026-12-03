@@ -19,6 +19,7 @@ namespace EventBooking.CatalogIdentity.Api.Controllers;
 public sealed class EventsController(
     BrowseEventsHandler browseHandler,
     GetEventDetailHandler detailHandler,
+    MyEventsHandler myEventsHandler,
     CreateEventHandler createHandler,
     UpdateEventDraftHandler updateHandler,
     PublishEventHandler publishHandler,
@@ -52,6 +53,19 @@ public sealed class EventsController(
             detail.EventId, detail.OwnerId, detail.Status, detail.Title, detail.Description, detail.Venue,
             detail.StartsAt, detail.EndsAt, detail.Category, detail.City, detail.AdmissionMode,
             detail.TicketTypes.Select(t => new TicketTypeResponse(t.TicketTypeId, t.Name, t.Price, t.Currency, t.Quantity, t.SalesStart, t.SalesEnd)).ToList()));
+    }
+
+    [Authorize(AuthenticationSchemes = SessionCookieAuthenticationOptions.SchemeName, Roles = nameof(UserRole.Organizer))]
+    [HttpGet("mine")]
+    public async Task<ActionResult<PagedResult<MyEventSummaryResponse>>> Mine(
+        [FromQuery] int page = 1, [FromQuery] int pageSize = 20, CancellationToken cancellationToken = default)
+    {
+        var result = await myEventsHandler.HandleAsync(new MyEventsQuery(GetCallerId(), page, Math.Clamp(pageSize, 1, 100)), cancellationToken);
+
+        var items = result.Items.Select(e => new MyEventSummaryResponse(
+            e.EventId, e.Title, e.Status, e.Venue, e.City, e.StartsAt, e.EndsAt)).ToList();
+
+        return Ok(new PagedResult<MyEventSummaryResponse>(items, result.Page, result.PageSize, result.TotalCount));
     }
 
     [Authorize(AuthenticationSchemes = SessionCookieAuthenticationOptions.SchemeName, Roles = nameof(UserRole.Organizer))]

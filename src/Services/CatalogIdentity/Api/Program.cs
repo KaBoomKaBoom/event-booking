@@ -77,6 +77,7 @@ builder.Services.AddScoped<CancelEventHandler>();
 builder.Services.AddScoped<CloneEventHandler>();
 builder.Services.AddScoped<BrowseEventsHandler>();
 builder.Services.AddScoped<GetEventDetailHandler>();
+builder.Services.AddScoped<MyEventsHandler>();
 
 builder.Services.AddScoped<CreateFestivalHandler>();
 builder.Services.AddScoped<AddEventToFestivalHandler>();

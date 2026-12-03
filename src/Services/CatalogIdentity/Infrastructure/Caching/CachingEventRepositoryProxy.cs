@@ -65,6 +65,9 @@ public sealed class CachingEventRepositoryProxy(IEventRepository inner, IConnect
         return page;
     }
 
+    public Task<PagedResult<Event>> GetByOwnerAsync(Guid ownerId, int page, int pageSize, CancellationToken cancellationToken) =>
+        inner.GetByOwnerAsync(ownerId, page, pageSize, cancellationToken);
+
     public Task AddAsync(Event @event, CancellationToken cancellationToken) => inner.AddAsync(@event, cancellationToken);
 
     private static CachedEvent ToDto(Event @event) => new(

@@ -20,5 +20,8 @@ public interface IEventRepository
 
     Task<PagedResult<Event>> SearchPublishedAsync(EventSearchCriteria criteria, CancellationToken cancellationToken);
 
+    /// <summary>All events owned by <paramref name="ownerId"/>, any status (Draft/Published/Cancelled) - the organizer's own dashboard list, not the public catalog.</summary>
+    Task<PagedResult<Event>> GetByOwnerAsync(Guid ownerId, int page, int pageSize, CancellationToken cancellationToken);
+
     Task AddAsync(Event @event, CancellationToken cancellationToken);
 }
