@@ -11,6 +11,10 @@ volumes:
 services:
   postgres:
     image: postgres:16-alpine
+    # Four services each pool Npgsql connections against this one instance; the default
+    # max_connections=100 was observed to exhaust under concurrent load (H6 oversell verification,
+    # 2026-12-03 — "remaining connection slots are reserved for roles with the SUPERUSER attribute").
+    command: ["postgres", "-c", "max_connections=300"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}

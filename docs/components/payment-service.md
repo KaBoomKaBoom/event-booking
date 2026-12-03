@@ -80,6 +80,7 @@ Implements the Payment-owned portion of FR saga steps 4–6 and 9 (quote, pay, r
 
 ## Runtime status and update log
 
+- 2026-12-03 — Phase 10 (H6) migrations/policy review: confirmed by code read that `Program.cs` calls `dbContext.Database.Migrate()` at startup before `app.Run()`, the same pattern as Catalog, Booking, and Notification & Reporting — zero manual schema steps required anywhere. Also exercised live as the stopped dependency in Booking's circuit-breaker failure-injection test (see `docs/components/booking-service.md`'s 2026-12-03 entry): a fixed predicate bug in the shared `InternalRestClientExtensions` meant the breaker had never actually opened against a hung/unreachable Payment before this pass.
 - 2026-12-02 — Skeleton created (roadmap phase 2).
 - 2026-12-02 — Phase 3: wired the shared service-credential validation middleware ahead of any internal endpoint existing.
 - 2026-12-02 — Phase 4: implemented the full quote/pay/refund vertical slice, EF Core persistence with migration `InitialCreate`, three simulated provider families, and the Abstract Factory/Adapter/Strategy/Decorator patterns. See "Known gaps" for what remains deferred pending Booking's existence and the cross-service identity-forwarding mechanism.

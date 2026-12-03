@@ -2,6 +2,7 @@ using EventBooking.Booking.Application.Abstractions;
 using EventBooking.Booking.Application.Common;
 using EventBooking.Booking.Domain.Bookings;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace EventBooking.Booking.Infrastructure.Persistence;
 
@@ -35,6 +36,17 @@ public sealed class EfUnitOfWork(BookingDbContext dbContext) : IUnitOfWork
         catch (DbUpdateConcurrencyException)
         {
             throw new ConcurrencyConflictException("The booking or its inventory was modified concurrently.");
+        }
+        catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            // GetOrSeedBucketsAsync lazily inserts an InventoryBucket row on the first reservation
+            // attempt for a ticket type (measured, H6 2026-12-03): under concurrent first-touch demand,
+            // more than one request's read-then-insert races to create the same (EventId, TicketTypeId)
+            // row, and the loser gets a raw unique-violation instead of EF's own concurrency-token
+            // check (there is no row to version yet). Reclassified as the same ConcurrencyConflictException
+            // so BookingFacade's existing bounded-retry loop re-reads the now-existing row instead of
+            // surfacing a 500.
+            throw new ConcurrencyConflictException("The booking or its inventory was seeded concurrently.");
         }
     }
 

@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Logging.AddServiceObservabilityLogging();
 builder.Services.AddServiceObservability();
 builder.Services.AddInternalServiceCredentials(builder.Configuration);
 builder.Services.AddInternalRestClient<ICatalogSessionValidationClient, CatalogSessionValidationClient>(

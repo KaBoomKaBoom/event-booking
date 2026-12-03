@@ -88,6 +88,7 @@ Covers NFR-16 (rate limiting), part of NFR-23 (correlation propagation), part of
 
 ## Runtime status and update log
 
+- 2026-12-03 — Phase 10 (H6) rate-limit gate measured live: 105 sequential `GET /api/events` requests from one IP within one window returned `200` for the first 100 and `429` with `Retry-After: 60` from the 101st onward, matching NFR-16's 100-req/min default exactly. Correlation-propagation gap found and fixed during the same pass (see `docs/components/booking-service.md`'s 2026-12-03 entry) — the correlation ID now actually appears in this service's own console log lines (YARP's "Proxying to..."/"Received..." entries), not just on the wire.
 - 2026-12-02 — Routing and rate limiting implemented ahead of the rest of the phase-2 skeleton; health/readiness and correlation wired.
 - 2026-12-02 — Phase 4: added `UserContextForwardingMiddleware`, giving every downstream service a trusted (gateway-asserted) caller identity without any service needing to validate the session cookie itself except Catalog, which still does so independently for its own endpoints.
 - 2026-12-02 — Phase 9 (minus Swagger, by explicit scope decision): added `RouteAuthorizationMiddleware` (coarse route policy), `UseCors()` wired to the previously-unread `Cors:AllowedOrigins` config, and `UpstreamErrorMappingMiddleware` (502/503/504 → `ProblemResponse`). Manually verified against the running Compose stack: public/authenticated/role-gated routes behave as documented above.

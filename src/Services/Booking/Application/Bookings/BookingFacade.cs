@@ -27,7 +27,12 @@ public sealed class BookingFacade(
     IClock clock,
     IReservationConfiguration reservationConfig)
 {
-    private const int MaxConcurrencyRetries = 3;
+    // 3 attempts with no backoff was measured (H6, 2026-12-03) to let most of a 200-way concurrent burst
+    // against one InventoryBucket row exhaust its retries and surface as a false 409, even with capacity
+    // still available (zero oversell held, but far short of "200 parallel requests -> exactly 50
+    // successes"). Raised to 20 attempts with jittered backoff so a retry is unlikely to re-collide with
+    // the same wave of writers that caused the previous attempt's conflict.
+    private const int MaxConcurrencyRetries = 20;
     private const string DefaultCurrency = "EUR";
 
     public async Task<ReserveResult> ReserveAsync(ReserveCommand command, CancellationToken cancellationToken)
@@ -49,6 +54,7 @@ public sealed class BookingFacade(
                 // Without this, EF's identity resolution would hand the next attempt the same now-stale
                 // tracked entities instead of a fresh read of the current row/version.
                 unitOfWork.ClearTracking();
+                await Task.Delay(Random.Shared.Next(5, 30), cancellationToken);
             }
         }
 
@@ -128,6 +134,7 @@ public sealed class BookingFacade(
                 // (CLAUDE.md "Booking saga rules"). Safe to re-run: the Payment-side charge is keyed by
                 // command.IdempotencyKey, so a retried quote+charge never double-charges.
                 unitOfWork.ClearTracking();
+                await Task.Delay(Random.Shared.Next(5, 30), cancellationToken);
             }
         }
 

@@ -137,6 +137,7 @@ Not implemented / deferred: FR-04 (profile/preferences endpoints), the remainder
 
 ## Runtime status and update log
 
+- 2026-12-03 — Phase 10 (H6) lockout gate measured live against the running Compose stack: 5 consecutive wrong-password `POST /auth/login` attempts for one account each returned `401`, and a 6th attempt with the *correct* password still returned `401` with "Account is locked until `<timestamp>`..." — confirming `User.RecordFailedLogin`'s 5-failures/15-minute lockout (NFR-16) actually rejects the correct password while locked, not just further wrong ones.
 - 2026-12-02 — Skeleton created (roadmap phase 2).
 - 2026-12-02 — Phase 3: service-credential validation middleware wired ahead of any internal endpoint existing.
 - 2026-12-02 — Phase 4: Domain/Application/Infrastructure/Api built out per this document. `dotnet build EventBooking.slnx` succeeds with 0 warnings; `dotnet ef migrations add InitialCreate` succeeds against the design-time factory (validates the EF model, including the Builder/Prototype/Composite domain types, without a running Postgres). Not run against a live stack (Docker check deferred).

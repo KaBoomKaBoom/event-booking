@@ -15,6 +15,7 @@ using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Logging.AddServiceObservabilityLogging();
 builder.Services.AddControllers();
 builder.Services.AddOpenApi();
 builder.Services.AddServiceObservability();

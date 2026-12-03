@@ -41,7 +41,11 @@ public sealed class CorrelationIdMiddleware(RequestDelegate next, ILogger<Correl
             return Task.CompletedTask;
         });
 
-        using (logger.BeginScope(new Dictionary<string, object> { ["CorrelationId"] = correlationId }))
+        // A templated scope (not a bare Dictionary) is required: the console formatter writes a scope
+        // via its ToString(), and Dictionary<string,object>'s default ToString() prints its type name,
+        // not its contents (measured, H6 2026-12-03). The templated overload produces a FormattedLogValues
+        // whose ToString() renders the substituted value.
+        using (logger.BeginScope("CorrelationId:{CorrelationId}", correlationId))
         {
             await next(context);
         }

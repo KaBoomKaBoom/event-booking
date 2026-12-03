@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 namespace EventBooking.BuildingBlocks.Observability;
 
@@ -19,6 +20,17 @@ public static class ServiceObservabilityExtensions
         services.AddTransient<CorrelationPropagationHandler>();
         services.AddHealthChecks();
         return services;
+    }
+
+    /// <summary>
+    /// Makes <see cref="CorrelationIdMiddleware"/>'s logger scope actually appear in console output.
+    /// Registering <c>IConfigureOptions&lt;SimpleConsoleFormatterOptions&gt;</c> on its own (measured, H6
+    /// 2026-12-03) did not take effect against the formatter the default host already wires up; calling
+    /// <c>AddSimpleConsole</c> here does. Call once per composition root alongside <c>AddServiceObservability</c>.
+    /// </summary>
+    public static ILoggingBuilder AddServiceObservabilityLogging(this ILoggingBuilder logging)
+    {
+        return logging.AddSimpleConsole(options => options.IncludeScopes = true);
     }
 
     /// <summary>Must run before endpoint routing so every response, including errors, carries the correlation header.</summary>
