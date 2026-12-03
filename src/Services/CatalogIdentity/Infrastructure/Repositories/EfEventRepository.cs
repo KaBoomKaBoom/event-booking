@@ -35,12 +35,12 @@ public sealed class EfEventRepository(CatalogDbContext dbContext) : IEventReposi
 
         if (!string.IsNullOrWhiteSpace(criteria.Category))
         {
-            query = query.Where(e => e.Category == criteria.Category);
+            query = query.Where(e => EF.Functions.ILike(e.Category, $"%{criteria.Category}%"));
         }
 
         if (!string.IsNullOrWhiteSpace(criteria.City))
         {
-            query = query.Where(e => e.City == criteria.City);
+            query = query.Where(e => EF.Functions.ILike(e.City, $"%{criteria.City}%"));
         }
 
         if (!string.IsNullOrWhiteSpace(criteria.SearchText))

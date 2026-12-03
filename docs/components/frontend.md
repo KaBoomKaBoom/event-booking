@@ -12,7 +12,7 @@ Vite (`react-ts` template) at `src/Frontend/`, React 19 + TypeScript, React Rout
 
 - `src/app/` — `App.tsx` (root bootstrap + `BrowserRouter` + route table, now a real `<header class="app-header">`/`<nav>` app shell instead of pipe-separated inline links), `RouteGuard.tsx` (client-side role gating; presentation only, never an authorization boundary — shows a loading state while the session bootstrap is in flight), `NavSession.tsx` (login/register links when signed out; a role chip + logout button when signed in).
 - `src/features/auth/` — `LoginPage.tsx`, `RegisterPage.tsx`.
-- `src/features/events/` — `EventsListPage.tsx` (search, loading/empty/error states), `EventDetailPage.tsx` (per-ticket-type quantity inputs, max 6 per CLAUDE.md, reserve action).
+- `src/features/events/` — `EventsListPage.tsx` (title/category/city search, Previous/Next pager, loading/empty/error states), `EventDetailPage.tsx` (per-ticket-type quantity inputs, max 6 per CLAUDE.md, reserve action).
 - `src/features/bookings/` — `BookingsPage.tsx` (the signed-in user's bookings), `BookingDetailPage.tsx` (steps 3-5: countdown while `Reserved`, pay, confirmation/tickets).
 - `src/features/tickets/` — `TicketsPage.tsx` (all Issued/Used tickets across the user's bookings), `TicketCard.tsx` (shared QR-fallback rendering).
 - `src/features/organizer/` (new) — `OrganizerEventsPage.tsx` (the `/organizer/events` dashboard: lists `GET /events/mine` with status badges and per-row actions — Edit/Publish on a Draft, Cancel with a reason on a Published event, Clone always), `EventFormPage.tsx` (one form for both create and edit; ticket types can only be set at creation — `UpdateEventRequest` has no `ticketTypes` field, so editing shows the existing ticket types read-only).
@@ -65,7 +65,7 @@ Real calls made by this slice, all through the Gateway (`VITE_GATEWAY_BASE_URL`,
 - `POST /auth/login` — `{email,password}` → `LoginResponse`; sets session/refresh/csrf cookies server-side. `LoginPage`.
 - `POST /auth/refresh` — no body → `LoginResponse` or `401`; used for session bootstrap on every app load (no session-read endpoint exists). `SessionProvider`.
 - `POST /auth/logout` — 204. `NavSession`.
-- `GET /events?search=` — `PagedResult<EventSummaryResponse>`, public. `EventsListPage`.
+- `GET /events?search=&category=&city=&page=` — `PagedResult<EventSummaryResponse>`, public. `EventsListPage` (fixed 2026-12-03: previously sent only `search`, and discarded `page`/`pageSize`/`totalCount` — see Runtime status log).
 - `GET /events/{id}` — `EventDetailResponse`, public. `EventDetailPage`.
 - `POST /bookings` — `{eventId,items,promoCode?}` → `ReserveResponse`. `EventDetailPage` (step 2 of 5).
 - `GET /bookings/mine` — `BookingSummary[]`. `BookingsPage`.
@@ -105,6 +105,13 @@ Not implemented (explicit scope decision, not a gap): the admin dashboard (Slice
 
 ## Runtime status and update log
 
+- 2026-12-03 — Browser-verification follow-up (first real browser walkthrough of this app, done by
+  a separate Claude Desktop session against the running Compose stack —
+  `docs/backend-frontend-coverage-verification.md`): fixed `EventsListPage.tsx`, which previously sent
+  only `search` (matched against `Title` only) despite its placeholder promising category/city
+  filtering, and discarded `PagedResult.page/pageSize/totalCount` entirely so only the first 20 events
+  could ever show. Added separate `category`/`city` inputs and a Previous/Next pager; see
+  catalog-identity-service.md's matching entry for the backend fuzzy-match half of this fix.
 - 2026-12-02 — Must-have vertical slice implemented and smoke-tested end-to-end through Docker Compose: registration/login, event browse/detail, 5-step reservation→payment→ticket flow, ticket/QR-fallback view. Session bootstrap added (`SessionProvider` now calls `/auth/refresh` on load instead of starting permanently signed-out). Discovered and fixed two backend bugs while verifying this flow against the real stack: a simulated-payment-token-format mismatch (frontend sent an unprefixed token; Payment's provider validators require a `tok_<family>_` prefix) and a Booking-service EF Core tracking bug causing every payment's ticket-issuance step to fail with a false `409` concurrency conflict (see [booking-service.md](booking-service.md) runtime log).
 - Known gaps: no promo-code entry UI; no admin user deactivate/reactivate or platform statistics (explicitly deferred, see the Phase 10 follow-up plan's out-of-scope list); Lighthouse/accessibility scores not measured (out of scope this phase, per [12-testing-and-quality.md](../implementation/12-testing-and-quality.md)).
 - Deferred verification: automated frontend/E2E/accessibility/Lighthouse testing is out of scope per [12-testing-and-quality.md](../implementation/12-testing-and-quality.md) and the frontend spec's "Verification scope". 360px usability and the five-step-flow step count were checked by code/CSS inspection, not a real viewport/Lighthouse run.

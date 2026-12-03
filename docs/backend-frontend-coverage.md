@@ -18,7 +18,7 @@ unreachable from the browser by design).
 | `POST /api/auth/login` | ✅ `LoginPage.tsx` |
 | `POST /api/auth/refresh` | ✅ `session.tsx` (silent session recovery on app load), `client.ts` (401-retry-once) |
 | `POST /api/auth/logout` | ✅ `NavSession.tsx` |
-| `GET /api/events` (search/category/city/page/pageSize) | ⚠️ `EventsListPage.tsx` only sends `search` — **`category` and `city` query filters exist in the backend and are never exposed in the UI** (no filter controls at all) |
+| `GET /api/events` (search/category/city/page/pageSize) | ✅ Fixed 2026-12-03 — `EventsListPage.tsx` now sends `search`/`category`/`city`/`page`, and the backend fuzzy-matches all three text params (`category`/`city` were previously exact-match, never wired by the UI anyway); a Previous/Next pager uses `page`/`pageSize`/`totalCount`. |
 | `GET /api/events/{id}` | ✅ `EventDetailPage.tsx`, `EventFormPage.tsx` (edit prefill) |
 | `GET /api/events/mine` | ✅ `OrganizerEventsPage.tsx`, `ReportsPage.tsx` |
 | `POST /api/events` | ✅ `EventFormPage.tsx` (create) |
@@ -106,8 +106,12 @@ validation, coarse route policies, rate limiting, correlation IDs"). One thing w
 2. **Booking cancellation** — `POST /api/bookings/{id}/cancel` has no button/flow anywhere.
 3. **Ticket check-in/scanning** — `POST /api/tickets/{code}/scan` has no organizer-facing UI.
 4. **Notification preferences** — no settings page for `GET`/`PUT /api/notifications/preferences`.
-5. **Event search filters** — `category`/`city` query params on `GET /api/events` are unused; only
-   free-text `search` is exposed.
+5. ~~**Event search filters**~~ — **fixed 2026-12-03.** `category`/`city` are now wired into
+   `EventsListPage.tsx` alongside `search`, and a pager was added (see
+   `docs/components/frontend.md`/`catalog-identity-service.md`'s 2026-12-03 entries). Found and
+   verified by a browser-based check (`docs/backend-frontend-coverage-verification.md`), which also
+   caught that the search placeholder promised fuzzy category/city matching the backend didn't
+   actually do — fixed on both sides.
 6. **Promo codes** — two distinct missing pieces, both now backed by a working API as of
    2026-12-03: (a) no organizer-facing UI to create or list a promo code
    (`POST`/`GET /api/promo-codes`), and (b) `POST /api/bookings`'s `promoCode` field is still never

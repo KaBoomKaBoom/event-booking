@@ -61,7 +61,7 @@ Every error response uses the shared `ProblemResponse` shape (`BuildingBlocks.Co
 
 | Method/path | Auth | Request | Success | Error cases |
 |---|---|---|---|---|
-| `GET /api/events` | anonymous | query: `search`, `category`, `city`, `page`, `pageSize` | `200 PagedResult<EventSummaryResponse>` — Published events only | — |
+| `GET /api/events` | anonymous | query: `search`, `category`, `city`, `page`, `pageSize` — all three text params are case-insensitive partial (`ILIKE %...%`) matches, not exact (fixed 2026-12-03; see Known gaps) | `200 PagedResult<EventSummaryResponse>` — Published events only | — |
 | `GET /api/events/{id}` | anonymous or owner/Administrator | — | `200 EventDetailResponse` (ticket types included; **no availability field** — see "Known gaps") | `404` if not Published and caller is not the owner/an Administrator |
 | `GET /api/events/mine` | Organizer | query: `page`, `pageSize` | `200 PagedResult<MyEventSummaryResponse>` — **all** of the caller's own events (Draft/Published/Cancelled), owner-scoped server-side from the session claim, not a request parameter | `401`/`403` non-Organizer |
 | `POST /api/events` | Organizer (approved) | `CreateEventRequest` (title/description/venue/schedule/category/city/admissionMode/ticketTypes[]) | `201 { eventId }` (Draft) | `403` not an approved organizer; `409` invalid schedule/ticket data |
@@ -135,9 +135,21 @@ Not implemented / deferred: FR-04 (profile/preferences endpoints), the remainder
 7. `GET /api/events/mine` does not gate on `OrganizerApproved` (unlike `POST /api/events`) — an unapproved Organizer gets back an empty list rather than a `403`. This is deliberate: viewing your own (necessarily empty, since `CreateEventHandler` already blocks creation) event list is harmless, and a `403` here would just be a confusing dead end in the organizer dashboard before approval.
 8. `GET /api/admin/users` has no response caching and no index beyond the existing primary key/unique-email constraint — `ILIKE '%...%'` is a sequential scan. Acceptable at this project's scale (admin tool, capped at 25 results, not a public endpoint); would need a trigram index before any real user-volume use.
 9. ~~`AdmissionMode.NumberedSeats` was selectable at event creation with no corresponding inventory/seat-map implementation in Booking (it silently behaved exactly like general admission)~~ — fixed 2026-12-03 (backend-frontend coverage gap fix): `CreateEventHandler` now rejects `NumberedSeats` with `400 validation_failed` ("create this event as General admission"), since implementing real seat-map inventory remains explicitly deferred by the roadmap. The frontend's organizer event form no longer offers the dropdown at all (`EventFormPage.tsx` always sends `GeneralAdmission`). Revisit both once numbered-seat inventory is actually built in Booking.
+10. ~~`category`/`city` on `GET /api/events` required an exact, case-sensitive match while `search`
+    fuzzy-matched `Title` only~~ — fixed 2026-12-03 (browser-verification follow-up): the frontend's
+    search placeholder claimed "Title, category, or city" worked as one combined search, but the UI
+    never even sent `category`/`city`, and the backend would have required an exact string anyway.
+    `EfEventRepository.SearchPublishedAsync` now `ILIKE`-matches `category`/`city` the same way as
+    `Title`; the frontend now has separate `category`/`city` inputs (`EventsListPage.tsx`) sending
+    partial text. `Category` remains free-text with no canonical list anywhere in the domain — there
+    is still no dropdown, by design, since no enum/allow-list exists to populate one from.
 
 ## Runtime status and update log
 
+- 2026-12-03 — Browser-verification follow-up: `EfEventRepository.SearchPublishedAsync` now
+  `ILIKE`-matches `category`/`city` instead of requiring an exact string (see Known gaps #10).
+  Live-verified: `GET /api/events?city=chis` now returns the Chisinau event (previously zero
+  results); `GET /api/events?category=mus` returns events categorized "Music".
 - 2026-12-03 — Backend-frontend coverage gap fix: `CreateEventHandler` rejects `AdmissionMode.NumberedSeats` server-side (see Known gaps #9); frontend admission-mode dropdown removed. Live-verified against the Compose stack: `POST /api/events` with `admissionMode: "NumberedSeats"` returns `400`; `GeneralAdmission` is unaffected.
 - 2026-12-03 — Phase 10 (H6) lockout gate measured live against the running Compose stack: 5 consecutive wrong-password `POST /auth/login` attempts for one account each returned `401`, and a 6th attempt with the *correct* password still returned `401` with "Account is locked until `<timestamp>`..." — confirming `User.RecordFailedLogin`'s 5-failures/15-minute lockout (NFR-16) actually rejects the correct password while locked, not just further wrong ones.
 - 2026-12-02 — Skeleton created (roadmap phase 2).

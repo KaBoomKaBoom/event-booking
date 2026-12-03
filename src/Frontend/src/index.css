@@ -447,6 +447,13 @@ form .hint {
   margin: var(--space-2) 0 var(--space-4);
 }
 
+.pager {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+
 .ticket-type-list li {
   display: flex;
   flex-wrap: wrap;
