@@ -134,3 +134,58 @@ export interface PaymentMethod {
   family: string;
   displayName: string;
 }
+
+export type EventStatus = "Draft" | "Published" | "Cancelled";
+
+export interface MyEventSummary {
+  eventId: string;
+  title: string;
+  status: EventStatus;
+  venue: string;
+  city: string;
+  startsAt: string;
+  endsAt: string;
+}
+
+export interface TicketTypeRequest {
+  name: string;
+  price: number;
+  currency: string;
+  quantity: number;
+  salesStart: string;
+  salesEnd: string;
+}
+
+export interface CreateEventRequest {
+  title: string;
+  description: string;
+  venue: string;
+  startsAt: string;
+  endsAt: string;
+  category: string;
+  city: string;
+  admissionMode: "GeneralAdmission" | "NumberedSeats";
+  ticketTypes: TicketTypeRequest[];
+}
+
+export interface UpdateEventRequest {
+  title: string;
+  description: string;
+  venue: string;
+  startsAt: string;
+  endsAt: string;
+  category: string;
+  city: string;
+}
+
+export interface EventIdResponse {
+  eventId: string;
+}
+
+export interface UserSearchResult {
+  userId: string;
+  email: string;
+  displayName: string;
+  role: ClientRole;
+  organizerApproved: boolean;
+}
