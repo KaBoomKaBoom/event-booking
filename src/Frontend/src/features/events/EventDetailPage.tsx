@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { apiClient, ApiError } from "../../api/client";
-import type { EventDetail, ReserveResponse } from "../../api/types";
+import type { EventDetail, ReserveRequest, ReserveResponse } from "../../api/types";
 import { Loading, EmptyState, ErrorState } from "../../components/RequestState";
 import { useSession } from "../../state/session";
 
@@ -18,6 +18,7 @@ export function EventDetailPage() {
     { status: "loading" } | { status: "error"; message: string } | { status: "ready"; event: EventDetail }
   >({ status: "loading" });
   const [quantities, setQuantities] = useState<Record<string, number>>({});
+  const [promoCode, setPromoCode] = useState("");
   const [reserving, setReserving] = useState(false);
   const [reserveError, setReserveError] = useState<string | null>(null);
 
@@ -59,10 +60,12 @@ export function EventDetailPage() {
     setReserveError(null);
     setReserving(true);
     try {
-      const result = await apiClient.post<ReserveResponse>("/bookings", {
+      const body: ReserveRequest = {
         eventId: state.event.eventId,
         items: items.map(([ticketTypeId, quantity]) => ({ ticketTypeId, quantity })),
-      });
+        promoCode: promoCode.trim() || undefined,
+      };
+      const result = await apiClient.post<ReserveResponse>("/bookings", body);
       navigate(`/bookings/${result.bookingId}`);
     } catch (error) {
       setReserveError(
@@ -120,9 +123,21 @@ export function EventDetailPage() {
       )}
 
       {items.length > 0 && (
-        <p aria-live="polite" className="num" style={{ marginBottom: "var(--space-4)" }}>
-          Estimated total: {estimatedTotal?.toFixed(2)} {currency} (final price confirmed at payment)
-        </p>
+        <>
+          <p aria-live="polite" className="num" style={{ marginBottom: "var(--space-4)" }}>
+            Estimated total: {estimatedTotal?.toFixed(2)} {currency} (final price confirmed at payment)
+          </p>
+          <div className="field">
+            <label htmlFor="promo-code">Promo code (optional)</label>
+            <input
+              id="promo-code"
+              type="text"
+              value={promoCode}
+              onChange={(e) => setPromoCode(e.target.value)}
+              placeholder="e.g. SAVE10"
+            />
+          </div>
+        </>
       )}
 
       {reserveError && <ErrorState message={reserveError} onRetry={handleReserve} />}

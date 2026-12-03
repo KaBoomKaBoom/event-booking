@@ -105,6 +105,10 @@ Not implemented (explicit scope decision, not a gap): the admin dashboard (Slice
 
 ## Runtime status and update log
 
+- 2026-12-03 — Browser-verification follow-up: `EventDetailPage.tsx` never sent `promoCode` on
+  reserve despite `ReserveRequest.promoCode?` already existing and Booking correctly threading it
+  through once sent (see `docs/components/booking-service.md`'s matching 2026-12-03 curl-verified
+  entry). Added a "Promo code (optional)" input shown alongside the estimated-total line.
 - 2026-12-03 — Browser-verification follow-up: Administrator could not reach or usefully use Reports
   (`RoleNavLinks()` only showed the `/reports` link to Organizers, even though the route itself always
   allowed Administrator; `ReportsPage.tsx`'s event picker was sourced solely from the Organizer-owned

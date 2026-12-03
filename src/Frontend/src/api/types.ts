@@ -83,6 +83,12 @@ export interface ReserveItem {
   quantity: number;
 }
 
+export interface ReserveRequest {
+  eventId: string;
+  items: ReserveItem[];
+  promoCode?: string;
+}
+
 export interface ReserveResponse {
   bookingId: string;
   status: BookingStatus;

@@ -51,7 +51,7 @@ roadmap; the frontend's event form no longer offers the dropdown at all and alwa
 
 | Backend endpoint | Frontend usage |
 |---|---|
-| `POST /api/bookings` (reserve) | ⚠️ `EventDetailPage.tsx` — calls it, but **never sends `promoCode`**, even though the request DTO and the entire Payment-side promo/discount pipeline exist. There is no promo code input field anywhere in the UI. |
+| `POST /api/bookings` (reserve) | ✅ `EventDetailPage.tsx` — now sends `promoCode` (fixed 2026-12-03; previously never did despite the input not existing). |
 | `POST /api/bookings/{id}/pay` | ✅ `BookingDetailPage.tsx` |
 | `GET /api/bookings/mine` | ✅ `BookingsPage.tsx`, `TicketsPage.tsx` |
 | `GET /api/bookings/{id}` | ✅ `BookingDetailPage.tsx`, `TicketsPage.tsx` |
@@ -112,12 +112,12 @@ validation, coarse route policies, rate limiting, correlation IDs"). One thing w
    verified by a browser-based check (`docs/backend-frontend-coverage-verification.md`), which also
    caught that the search placeholder promised fuzzy category/city matching the backend didn't
    actually do — fixed on both sides.
-6. **Promo codes** — two distinct missing pieces, both now backed by a working API as of
-   2026-12-03: (a) no organizer-facing UI to create or list a promo code
-   (`POST`/`GET /api/promo-codes`), and (b) `POST /api/bookings`'s `promoCode` field is still never
-   populated by the UI, so an attendee has no way to enter a code at reservation time even though
-   Booking correctly threads it through to the charged price once reserved with one (verified via
-   curl — see `docs/components/booking-service.md`'s 2026-12-03 entry).
+6. **Promo codes** — two distinct missing pieces, both now backed by a working API:
+   (a) no organizer-facing UI to create or list a promo code (`POST`/`GET /api/promo-codes`) — still
+   open; (b) ~~`POST /api/bookings`'s `promoCode` field was never populated by the UI~~ — **fixed
+   2026-12-03**: `EventDetailPage.tsx` now has a "Promo code (optional)" input sent as `promoCode` on
+   reserve, matching the already-working server-side flow (see `docs/components/booking-service.md`'s
+   2026-12-03 entry for the curl-verified discount-applied proof).
 
 ## Summary of backend-side gaps (surfaced by this comparison, not frontend's fault)
 
