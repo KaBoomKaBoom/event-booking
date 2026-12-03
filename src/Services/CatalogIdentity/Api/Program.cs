@@ -4,6 +4,7 @@ using EventBooking.CatalogIdentity.Application.Abstractions;
 using EventBooking.CatalogIdentity.Application.Events.Commands;
 using EventBooking.CatalogIdentity.Application.Events.Queries;
 using EventBooking.CatalogIdentity.Application.Festivals.Commands;
+using EventBooking.CatalogIdentity.Application.Festivals.Queries;
 using EventBooking.CatalogIdentity.Application.Users.Commands;
 using EventBooking.CatalogIdentity.Application.Users.Queries;
 using EventBooking.CatalogIdentity.Infrastructure.Auth;
@@ -85,6 +86,9 @@ builder.Services.AddScoped<MyEventsHandler>();
 
 builder.Services.AddScoped<CreateFestivalHandler>();
 builder.Services.AddScoped<AddEventToFestivalHandler>();
+builder.Services.AddScoped<BrowseFestivalsHandler>();
+builder.Services.AddScoped<GetFestivalDetailHandler>();
+builder.Services.AddScoped<MyFestivalsHandler>();
 
 builder.Services.AddHealthChecks()
     .AddCheck<PostgresHealthCheck>("postgres", tags: [ServiceObservabilityExtensions.ReadinessTag])

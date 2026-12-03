@@ -72,10 +72,28 @@ Every error response uses the shared `ProblemResponse` shape (`BuildingBlocks.Co
 
 ### Festivals (`FestivalsController` — FR-10, Composite pattern)
 
+Added 2026-12-03: public browse/detail plus an owner-scoped "mine" list, closing the "create-only,
+no way to ever list or view a festival again" gap flagged in `docs/backend-frontend-coverage.md`.
+A festival's `Status` is derived from its children exactly like `Festival.Status` in the domain
+(Draft if empty or all-Draft, Published if any child is Published, Cancelled if all children are
+Cancelled) — there is no separate stored status column. Public visibility mirrors `EventsController`'s
+pattern exactly: a Draft/Cancelled festival (no Published child) 404s for an anonymous caller or a
+non-owner/non-Administrator, but remains visible to its owner or an Administrator.
+
 | Method/path | Auth | Request | Success | Error cases |
 |---|---|---|---|---|
+| `GET /api/festivals?page=&pageSize=` | public | query: `page`, `pageSize` (clamped 1-100) | `200 PagedResult<FestivalSummaryResponse>` — only festivals with ≥1 Published child | — |
+| `GET /api/festivals/{id}` | public (owner/Administrator see Draft/Cancelled too) | — | `200 FestivalDetailResponse` (aggregate schedule/price range plus each child event's own summary) | `404` not found, or exists but not visible to this caller |
+| `GET /api/festivals/mine` | Organizer | query: `page`, `pageSize` | `200 PagedResult<FestivalSummaryResponse>` — all of the caller's own festivals, any status | `403` not Organizer |
 | `POST /api/festivals` | Organizer (approved) | `{ title }` | `200 { festivalId }` | `403` not an approved organizer |
 | `POST /api/festivals/{id}/events` | owning Organizer | `{ eventId }` | `204` | `403` not festival/event owner; `404`; `409` event already in the festival |
+
+Known gap carried over from the domain (not fixed by this change — same class of bug as the
+Booking-side EUR-quote fix, but in Catalog): `Festival.GetPriceRange()`/`SingleEvent.GetPriceRange()`
+label a mixed-currency aggregate with whichever child's currency happens to be first, rather than
+rejecting or separating by currency. Same reasoning as the earlier decision not to add a
+mixed-currency invariant anywhere in Catalog — `TicketType`/`EventBuilder`/`CreateEventHandler` still
+don't enforce single-currency-per-event either, so this was already latent before festivals existed.
 
 ### Admin (`AdminController` — FR-05, partial)
 
@@ -146,6 +164,18 @@ Not implemented / deferred: FR-04 (profile/preferences endpoints), the remainder
 
 ## Runtime status and update log
 
+- 2026-12-03 — Implemented FR-10 festival read endpoints (`GET /api/festivals`, `GET /api/festivals/{id}`,
+  `GET /api/festivals/mine`), closing the "create-only, no way to ever see a festival again" gap.
+  `IFestivalRepository.ListPublishedAsync`/`ListByOwnerAsync` batch-reconstruct full `Festival`
+  aggregates per page (no N+1) over the existing `festivals`/`festival_items`/`events` tables — no
+  migration needed. `FestivalsController`'s class-level Organizer-only `[Authorize]` was replaced with
+  per-action attributes (`EventsController`'s exact pattern) so the two new GET actions could be
+  `[AllowAnonymous]`. Live-verified against the running stack: created a festival, added two Published
+  events, confirmed it appears in `/festivals/mine` and the public `/festivals`/`/festivals/{id}`;
+  created a second, Draft-only festival (one Draft child) and confirmed it is excluded from the public
+  list and 404s on anonymous detail, while remaining visible to its owner via both `/mine` and detail;
+  confirmed re-adding the same event still correctly 409s and a non-Organizer caller still gets `403`
+  (unchanged domain/ownership checks, just re-verified after the controller attribute refactor).
 - 2026-12-03 — Browser-verification follow-up: `EfEventRepository.SearchPublishedAsync` now
   `ILIKE`-matches `category`/`city` instead of requiring an exact string (see Known gaps #10).
   Live-verified: `GET /api/events?city=chis` now returns the Chisinau event (previously zero

@@ -13,9 +13,10 @@ Vite (`react-ts` template) at `src/Frontend/`, React 19 + TypeScript, React Rout
 - `src/app/` — `App.tsx` (root bootstrap + `BrowserRouter` + route table, now a real `<header class="app-header">`/`<nav>` app shell instead of pipe-separated inline links), `RouteGuard.tsx` (client-side role gating; presentation only, never an authorization boundary — shows a loading state while the session bootstrap is in flight), `NavSession.tsx` (login/register links when signed out; a role chip + logout button when signed in).
 - `src/features/auth/` — `LoginPage.tsx`, `RegisterPage.tsx`.
 - `src/features/events/` — `EventsListPage.tsx` (title/category/city search, Previous/Next pager, loading/empty/error states), `EventDetailPage.tsx` (per-ticket-type quantity inputs, max 6 per CLAUDE.md, reserve action).
+- `src/features/festivals/` (new 2026-12-03, FR-10) — `FestivalsListPage.tsx` at `/festivals` (public, Published-only, paged, mirrors `EventsListPage`'s pager), `FestivalDetailPage.tsx` at `/festivals/:festivalId` (public; aggregate schedule/price range plus each child event linking to the existing, unchanged `/events/:eventId` booking flow — see the scope-limitation note in the Runtime status log).
 - `src/features/bookings/` — `BookingsPage.tsx` (the signed-in user's bookings), `BookingDetailPage.tsx` (steps 3-5: countdown while `Reserved`, pay, confirmation/tickets, cancel action for `Reserved`/`Issued` — added 2026-12-03).
 - `src/features/tickets/` — `TicketsPage.tsx` (all Issued/Used tickets across the user's bookings), `TicketCard.tsx` (shared QR-fallback rendering).
-- `src/features/organizer/` (new) — `OrganizerEventsPage.tsx` (the `/organizer/events` dashboard: lists `GET /events/mine` with status badges and per-row actions — Edit/Publish on a Draft, Cancel with a reason on a Published event, Clone always), `EventFormPage.tsx` (one form for both create and edit; ticket types can only be set at creation — `UpdateEventRequest` has no `ticketTypes` field, so editing shows the existing ticket types read-only), `TicketScanPage.tsx` (manual-entry door check-in at `/organizer/scan`, Organizer/Administrator — added 2026-12-03), `PromoCodesPage.tsx` (create/list promo codes per event at `/organizer/events/:eventId/promo-codes`, linked from each `OrganizerEventsPage` row — added 2026-12-03).
+- `src/features/organizer/` (new) — `OrganizerEventsPage.tsx` (the `/organizer/events` dashboard: lists `GET /events/mine` with status badges and per-row actions — Edit/Publish on a Draft, Cancel with a reason on a Published event, Clone always), `EventFormPage.tsx` (one form for both create and edit; ticket types can only be set at creation — `UpdateEventRequest` has no `ticketTypes` field, so editing shows the existing ticket types read-only), `TicketScanPage.tsx` (manual-entry door check-in at `/organizer/scan`, Organizer/Administrator — added 2026-12-03), `PromoCodesPage.tsx` (create/list promo codes per event at `/organizer/events/:eventId/promo-codes`, linked from each `OrganizerEventsPage` row — added 2026-12-03), `OrganizerFestivalsPage.tsx` (new 2026-12-03, FR-10) at `/organizer/festivals` — create a festival, then add one of the organizer's own events to it per row via `GET /events/mine` as the picker source; a 409 on re-adding an already-attached event surfaces through the normal `ErrorState` path rather than being prevented client-side.
 - `src/features/reports/ReportsPage.tsx` — event picker sourced from `/events/mine` for Organizer or the public `/events` list for Administrator (fixed 2026-12-03 — see Runtime status log), CSV/PDF format picker, two `<a>` downloads pointing straight at `GET /api/reports/{sales,attendance}` (that endpoint already sets `Content-Disposition: attachment`, so a same-origin navigation downloads with the session cookie attached — no blob/fetch plumbing needed).
 - `src/features/admin/AdminPage.tsx` — email-substring search (client-side guards the same 2-character minimum the backend enforces, purely to avoid a round trip for an obviously-too-short query — the backend's own `400` is still the real check) plus an inline "Approve as organizer" action per unapproved result, with an optimistic local-state update on success rather than a full re-search.
 - `src/features/settings/PreferencesPage.tsx` (new 2026-12-03) — `/settings`, any authenticated role. Email is shown read-only (`UpdatePreferencesRequest` has no email fields — mandatory per CLAUDE.md); SMS/push toggles plus a phone-number input, saved via a single `PUT`.
@@ -68,6 +69,11 @@ Real calls made by this slice, all through the Gateway (`VITE_GATEWAY_BASE_URL`,
 - `POST /auth/logout` — 204. `NavSession`.
 - `GET /events?search=&category=&city=&page=` — `PagedResult<EventSummaryResponse>`, public. `EventsListPage` (fixed 2026-12-03: previously sent only `search`, and discarded `page`/`pageSize`/`totalCount` — see Runtime status log).
 - `GET /events/{id}` — `EventDetailResponse`, public. `EventDetailPage`.
+- `GET /festivals?page=&pageSize=` — `PagedResult<FestivalSummaryResponse>`, public, Published-only. `FestivalsListPage` (new 2026-12-03).
+- `GET /festivals/{id}` — `FestivalDetailResponse`, public (owner/Administrator also see Draft/Cancelled). `FestivalDetailPage` (new 2026-12-03).
+- `GET /festivals/mine?page=&pageSize=` — `PagedResult<FestivalSummaryResponse>`, Organizer only, any status. `OrganizerFestivalsPage` (new 2026-12-03).
+- `POST /festivals` — `{title}` → `FestivalIdResponse`. `OrganizerFestivalsPage` (new 2026-12-03).
+- `POST /festivals/{id}/events` — `{eventId}` → `204`. `OrganizerFestivalsPage` (new 2026-12-03).
 - `POST /bookings` — `{eventId,items,promoCode?}` → `ReserveResponse`. `EventDetailPage` (step 2 of 5).
 - `GET /bookings/mine` — `BookingSummary[]`. `BookingsPage`.
 - `GET /bookings/{id}` — `BookingDetail`. `BookingDetailPage`, polled again after every pay attempt and on countdown expiry.
@@ -111,6 +117,19 @@ Not implemented (explicit scope decision, not a gap): the admin dashboard (Slice
 
 ## Runtime status and update log
 
+- 2026-12-03 — Implemented FR-10 (festivals), previously entirely unimplemented in the UI despite a
+  working create-only backend. Added `FestivalsListPage`/`FestivalDetailPage` (public) and
+  `OrganizerFestivalsPage` (Organizer-only, create + add-event), backed by three new Catalog & Identity
+  read endpoints added in the same change set (see `docs/components/catalog-identity-service.md`'s
+  matching entry). **Scope limitation, stated explicitly rather than silently narrowed:** booking a
+  festival "as one unit" is an open question not resolved anywhere in the spec
+  (`16-open-questions-and-assumptions.md`) — `FestivalDetailPage` says so directly ("Tickets are booked
+  per event below") and links each child event to the existing, unchanged single-event booking flow.
+  No unified festival checkout, capacity, or cancellation-cascade UI was built. Live-verified against
+  the running stack: created a festival, added two Published events, confirmed it appears in both the
+  owner's `/organizer/festivals` and the public `/festivals` list/detail with correctly aggregated
+  schedule and price range; created a second, Draft-only festival and confirmed it is excluded from the
+  public list/detail while remaining visible to its owner.
 - 2026-12-03 — Browser-verification follow-up: `POST`/`GET /api/promo-codes` existed server-side
   (Organizer/Administrator, ownership-checked against Catalog) with no frontend caller — the last
   of the frontend-coverage gaps from this follow-up pass. Added `PromoCodesPage.tsx` at

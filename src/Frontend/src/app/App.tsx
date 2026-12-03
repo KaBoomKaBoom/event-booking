@@ -4,12 +4,15 @@ import { LoginPage } from "../features/auth/LoginPage";
 import { RegisterPage } from "../features/auth/RegisterPage";
 import { EventsListPage } from "../features/events/EventsListPage";
 import { EventDetailPage } from "../features/events/EventDetailPage";
+import { FestivalsListPage } from "../features/festivals/FestivalsListPage";
+import { FestivalDetailPage } from "../features/festivals/FestivalDetailPage";
 import { BookingsPage } from "../features/bookings/BookingsPage";
 import { BookingDetailPage } from "../features/bookings/BookingDetailPage";
 import { TicketsPage } from "../features/tickets/TicketsPage";
 import { ReportsPage } from "../features/reports/ReportsPage";
 import { AdminPage } from "../features/admin/AdminPage";
 import { OrganizerEventsPage } from "../features/organizer/OrganizerEventsPage";
+import { OrganizerFestivalsPage } from "../features/organizer/OrganizerFestivalsPage";
 import { EventFormPage } from "../features/organizer/EventFormPage";
 import { TicketScanPage } from "../features/organizer/TicketScanPage";
 import { PromoCodesPage } from "../features/organizer/PromoCodesPage";
@@ -27,9 +30,14 @@ function RoleNavLinks() {
   return (
     <>
       {role === "Organizer" && (
-        <li>
-          <Link to="/organizer/events">My events</Link>
-        </li>
+        <>
+          <li>
+            <Link to="/organizer/events">My events</Link>
+          </li>
+          <li>
+            <Link to="/organizer/festivals">My festivals</Link>
+          </li>
+        </>
       )}
       {(role === "Organizer" || role === "Administrator") && (
         <>
@@ -67,6 +75,9 @@ export function App() {
                 <Link to="/">Events</Link>
               </li>
               <li>
+                <Link to="/festivals">Festivals</Link>
+              </li>
+              <li>
                 <Link to="/bookings">My bookings</Link>
               </li>
               <li>
@@ -84,6 +95,8 @@ export function App() {
           <Routes>
             <Route path="/" element={<EventsListPage />} />
             <Route path="/events/:eventId" element={<EventDetailPage />} />
+            <Route path="/festivals" element={<FestivalsListPage />} />
+            <Route path="/festivals/:festivalId" element={<FestivalDetailPage />} />
             <Route path="/login" element={<LoginPage />} />
             <Route path="/register" element={<RegisterPage />} />
             <Route
@@ -131,6 +144,14 @@ export function App() {
               element={
                 <RouteGuard allow={["Organizer"]}>
                   <EventFormPage />
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/organizer/festivals"
+              element={
+                <RouteGuard allow={["Organizer"]}>
+                  <OrganizerFestivalsPage />
                 </RouteGuard>
               }
             />

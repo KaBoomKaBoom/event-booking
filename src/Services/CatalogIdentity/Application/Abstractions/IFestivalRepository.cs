@@ -1,3 +1,4 @@
+using EventBooking.BuildingBlocks.Contracts;
 using EventBooking.CatalogIdentity.Domain.Festivals;
 
 namespace EventBooking.CatalogIdentity.Application.Abstractions;
@@ -5,6 +6,12 @@ namespace EventBooking.CatalogIdentity.Application.Abstractions;
 public interface IFestivalRepository
 {
     Task<Festival?> GetByIdAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>Festivals with at least one Published child event, newest first (public browse).</summary>
+    Task<PagedResult<Festival>> ListPublishedAsync(int page, int pageSize, CancellationToken cancellationToken);
+
+    /// <summary>All festivals owned by the caller, any status, newest first ("mine").</summary>
+    Task<PagedResult<Festival>> ListByOwnerAsync(Guid ownerId, int page, int pageSize, CancellationToken cancellationToken);
 
     Task AddAsync(Festival festival, CancellationToken cancellationToken);
 

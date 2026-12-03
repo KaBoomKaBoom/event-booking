@@ -26,18 +26,24 @@ unreachable from the browser by design).
 | `POST /api/events/{id}/publish` | ✅ `OrganizerEventsPage.tsx` |
 | `POST /api/events/{id}/cancel` | ✅ `OrganizerEventsPage.tsx` |
 | `POST /api/events/{id}/clone` | ✅ `OrganizerEventsPage.tsx` |
-| `POST /api/festivals` | ❌ **No festival UI exists anywhere in the frontend.** No create form, no festival browse/list page, no way to view a festival's grouped events. |
-| `POST /api/festivals/{id}/events` | ❌ Same — no UI to add an event to a festival. |
+| `GET /api/festivals` | ✅ Fixed 2026-12-03 — new endpoint + `FestivalsListPage.tsx` (public, Published-only, paged). |
+| `GET /api/festivals/{id}` | ✅ Fixed 2026-12-03 — new endpoint + `FestivalDetailPage.tsx`. |
+| `GET /api/festivals/mine` | ✅ Fixed 2026-12-03 — new endpoint + `OrganizerFestivalsPage.tsx`. |
+| `POST /api/festivals` | ✅ Fixed 2026-12-03 — `OrganizerFestivalsPage.tsx`. |
+| `POST /api/festivals/{id}/events` | ✅ Fixed 2026-12-03 — same page. |
 | `GET /api/admin/users?search=` | ✅ `AdminPage.tsx` |
 | `POST /api/admin/users/{id}/approve-organizer` | ✅ `AdminPage.tsx` |
 | `POST /api/internal/sessions/validate` | 🚫 Gateway-to-Catalog only, not routed publicly (correct) |
 | `GET /api/internal/users/{id}` | 🚫 internal only (correct) |
 | `GET /api/internal/events/{id}` | 🚫 internal only (correct) |
 
-**Backend capability with no frontend entry point at all: Festivals (FR-10).** The entire feature —
-creating a festival and grouping events under it — has a working REST API and domain model
-(Composite pattern, per `17-design-patterns.md`) but zero UI. An organizer cannot discover this
-feature exists.
+**Festivals (FR-10) — fixed 2026-12-03.** Previously create-only with zero UI and no way to ever list
+or view a festival again. Added `GET /api/festivals`/`GET /api/festivals/{id}`/`GET /api/festivals/mine`
+on the backend (no migration needed — new queries over existing tables) plus three frontend pages
+(`FestivalsListPage`, `FestivalDetailPage`, `OrganizerFestivalsPage`). Scope limitation stated
+explicitly rather than silently narrowed: booking a festival "as one unit" is still an open question
+(`16-open-questions-and-assumptions.md`) — the detail page links each child event to the existing,
+unchanged single-event booking flow rather than implementing a unified festival checkout.
 
 **Admission mode mismatch — fixed 2026-12-03.** `EventFormPage.tsx` used to let an organizer pick
 "Numbered seats" as an admission mode when creating an event, and the backend accepted and stored
@@ -101,7 +107,7 @@ validation, coarse route policies, rate limiting, correlation IDs"). One thing w
 
 ## Summary of frontend-facing gaps (backend exists, UI doesn't use it)
 
-1. **Festivals** — create/browse/group-events — entirely unimplemented in the UI (FR-10).
+1. ~~**Festivals**~~ — **fixed 2026-12-03**, see the Catalog & Identity endpoint table above.
 2. ~~**Booking cancellation**~~ — **fixed 2026-12-03**, see the `Booking` endpoint table above.
 3. ~~**Ticket check-in/scanning**~~ — **fixed 2026-12-03**, see the `Booking` endpoint table above.
 4. ~~**Notification preferences**~~ — **fixed 2026-12-03**, see the `Notification & Reporting` endpoint table above.

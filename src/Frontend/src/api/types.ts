@@ -246,6 +246,56 @@ export interface EventIdResponse {
   eventId: string;
 }
 
+export interface FestivalSummary {
+  festivalId: string;
+  title: string;
+  status: EventStatus;
+  startsAt: string;
+  endsAt: string;
+  minPrice: number | null;
+  maxPrice: number | null;
+  currency: string | null;
+  eventCount: number;
+}
+
+export interface FestivalEventSummary {
+  eventId: string;
+  title: string;
+  venue: string;
+  city: string;
+  status: EventStatus;
+  startsAt: string;
+  endsAt: string;
+  minPrice: number | null;
+  maxPrice: number | null;
+  currency: string | null;
+}
+
+export interface FestivalDetail {
+  festivalId: string;
+  ownerId: string;
+  title: string;
+  status: EventStatus;
+  startsAt: string;
+  endsAt: string;
+  minPrice: number | null;
+  maxPrice: number | null;
+  currency: string | null;
+  events: FestivalEventSummary[];
+}
+
+export interface CreateFestivalRequest {
+  title: string;
+}
+
+export interface FestivalIdResponse {
+  festivalId: string;
+}
+
+export interface AddEventToFestivalRequest {
+  eventId: string;
+}
+
 export interface UserSearchResult {
   userId: string;
   email: string;
