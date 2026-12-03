@@ -3,6 +3,7 @@ using EventBooking.Booking.Api.ExceptionHandling;
 using EventBooking.Booking.Application.Abstractions;
 using EventBooking.Booking.Application.Bookings;
 using EventBooking.Booking.Infrastructure.ExternalClients;
+using EventBooking.Booking.Infrastructure.Health;
 using EventBooking.Booking.Infrastructure.Notifications;
 using EventBooking.Booking.Infrastructure.Persistence;
 using EventBooking.Booking.Infrastructure.Qr;
@@ -43,6 +44,10 @@ builder.Services.AddInternalRestClient<IPaymentClient, PaymentClient>(builder.Co
 
 builder.Services.AddHostedService<RabbitMqNotificationOutboxPublisher>();
 builder.Services.AddHostedService<ReservationExpiryWorker>();
+
+builder.Services.AddHealthChecks()
+    .AddCheck<PostgresHealthCheck>("postgres", tags: [ServiceObservabilityExtensions.ReadinessTag])
+    .AddCheck<RabbitMqHealthCheck>("rabbitmq", tags: [ServiceObservabilityExtensions.ReadinessTag]);
 
 var app = builder.Build();
 

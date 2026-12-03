@@ -3,6 +3,7 @@ using EventBooking.Payment.Api.ExceptionHandling;
 using EventBooking.Payment.Application.Abstractions;
 using EventBooking.Payment.Application.Payments;
 using EventBooking.Payment.Domain.Providers;
+using EventBooking.Payment.Infrastructure.Health;
 using EventBooking.Payment.Infrastructure.Persistence;
 using EventBooking.Payment.Infrastructure.Pricing;
 using EventBooking.Payment.Infrastructure.Providers;
@@ -46,6 +47,9 @@ builder.Services.AddSingleton<IPaymentProviderFactoryResolver, PaymentProviderFa
 builder.Services.AddScoped<GetQuoteHandler>();
 builder.Services.AddScoped<CreatePaymentHandler>();
 builder.Services.AddScoped<RefundPaymentHandler>();
+
+builder.Services.AddHealthChecks()
+    .AddCheck<PostgresHealthCheck>("postgres", tags: [ServiceObservabilityExtensions.ReadinessTag]);
 
 var app = builder.Build();
 

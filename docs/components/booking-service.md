@@ -57,7 +57,8 @@ All routes below sit behind the Gateway at `/api/bookings/*` and `/api/tickets/*
 | `GET /api/bookings/{id}` | Owner or Administrator | — | `200` full detail incl. tickets | `403` not owner/admin; `404` not found |
 | `POST /api/bookings/{id}/cancel` | Owner or Administrator | `{ reason }` | `200 { bookingId, status }` | `403` not owner/admin; `404` not found; `409` booking not `Reserved`/`Issued` |
 | `POST /api/tickets/{code}/scan` | `Organizer` or `Administrator` role | — | `200 { ticketId, bookingId, status }` | `403` wrong role; `404` ticket not found; `409` ticket already used/cancelled (scan succeeds only once, CLAUDE.md) |
-| `GET /health`, `GET /ready` | none | — | liveness/readiness | — |
+| `GET /health` | none | — | liveness only | — |
+| `GET /ready` | none | — | readiness: `postgres` (`BookingDbContext.Database.CanConnectAsync`), `rabbitmq` (short-lived connection open/close). `200` only if both succeed; `503` otherwise. | — |
 
 | `GET /api/internal/bookings/{id}` | protected by `ServiceCredentials:Inbound` | — | `200 { bookingId, userId, eventId, status }` | `404` not found |
 
@@ -94,6 +95,7 @@ Implements, in this slice: FR-level reservation/saga behavior described in 08-bo
 - **Concurrency load test** (200 parallel requests against 50 units → exactly 50 successes, zero oversell) has not been executed — EF's optimistic-concurrency retry loop (bounded at 3 attempts in `BookingFacade.ReserveAsync`) is implemented and reasoned through, not load-tested, per CLAUDE.md's "manual implementation review only" phase.
 - **Numbered seating** is not implemented — only general-admission `InventoryBucket` quantities.
 - **No RabbitMQ dead-letter exchange** — exhausted outbox rows are left unpublished with `LastError` recorded, same documented gap as Catalog & Identity.
+- ~~No readiness-tagged health checks~~ — fixed 2026-12-03: `/ready` now runs `PostgresHealthCheck`/`RabbitMqHealthCheck` (`Infrastructure/Health/`).
 - **Refund-policy thresholds** (7-day/1-day) are a proposed default, not an approved decision — flagged for confirmation if a stricter policy is required.
 - **`GET /api/bookings/{id}` and `GET /api/bookings/mine`** are not part of the spec's named Facade operations (Reserve/Cancel/Scan/ConfirmPayment); added to the same `BookingFacade` as read-only convenience methods rather than a second entry point, since they share the same repository dependency.
 - Automated test coverage is out of scope per project-phase decision; no test project exists.

@@ -43,7 +43,8 @@ Payment never registers a RabbitMQ client or consumer — consistent with the ar
 | `POST /api/internal/payments` | internal service credential | `200` `PaymentResponse{paymentId, success, providerReference?, failureReasonCode?, amount, currency}` (idempotent — repeat calls with the same key return the original result) | `400` unknown provider family or invalid simulated token; `404` quote not found; `409` quote expired |
 | `POST /api/internal/payments/{id}/refund` | internal service credential | `200` `RefundResponse{refundId, success, amount, currency, failureReasonCode?}` (idempotent) | `400` unknown policy; `404` payment not found; `409` payment not in Succeeded status |
 | `GET /api/payment-methods` | anonymous | `200` `[{family, displayName}]` for Card/PayPal/BankTransfer | — |
-| `GET /health`, `GET /ready` | anonymous | operational | — |
+| `GET /health` | anonymous | liveness only | — |
+| `GET /ready` | anonymous | readiness: `postgres` (`PaymentDbContext.Database.CanConnectAsync`). `200` only if it succeeds; `503` otherwise. Payment has no Redis or RabbitMQ dependency, so no corresponding checks exist. | — |
 
 `/api/internal/*` is reachable only behind `UseServiceCredentialValidation()` (shared secret header) and is never routed by the gateway, per `06-api-gateway-specification.md`.
 
