@@ -7,7 +7,7 @@ public interface ICatalogUserClient
     Task<CatalogUserDto?> GetUserAsync(Guid userId, CancellationToken cancellationToken);
 }
 
-public sealed record CatalogEventDto(Guid EventId, string Title);
+public sealed record CatalogEventDto(Guid EventId, Guid OwnerId, string Title);
 
 public interface ICatalogEventClient
 {

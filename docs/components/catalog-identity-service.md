@@ -44,7 +44,7 @@ All public endpoints are routed through the gateway at `/api/auth`, `/api/events
 |---|---|---|---|---|
 | `POST /api/internal/sessions/validate` | Gateway | `{ rawSessionToken }` | `200 { valid, userId?, role?, status? }` (same hash/lookup logic as `SessionCookieAuthenticationHandler`) | `valid: false` on any invalid/expired/inactive session — never a 4xx, so the Gateway can distinguish "no session" from a transport failure |
 | `GET /api/internal/users/{id}` | Booking (active-user check), Notification (recipient lookup) | — | `200 UserSummaryDto{ userId, email, role, status }` | `404` user not found |
-| `GET /api/internal/events/{id}` | Booking (saga event validation) | — | `200 EventDetailDto` (reuses `GetEventDetailHandler` with no caller identity, so only Published events are visible — the same rule anonymous public callers get) | `404` not found or not Published |
+| `GET /api/internal/events/{id}` | Booking's saga, Notification & Reporting's reports | — | `200 EventDetailDto` (reuses `GetEventDetailHandler` with `CallerRole: Administrator`, full visibility regardless of status — this is a trusted internal caller behind the service-credential check, not an end user) | `404` not found |
 
 Every error response uses the shared `ProblemResponse` shape (`BuildingBlocks.Contracts.ApiConventions`) with the correlation ID attached, via `CatalogExceptionMiddleware`: 401 for `AuthenticationFailedException`/`AccountLockedOutException`, 403 for `ForbiddenException`/`OwnershipViolationException`, 404 for `NotFoundException`, 409 for `ConflictException`/`DomainValidationException`/`InvalidStateTransitionException`.
 
