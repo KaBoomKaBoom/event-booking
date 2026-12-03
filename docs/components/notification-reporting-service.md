@@ -51,7 +51,8 @@ See [Notification & Reporting implementation specification](../implementation/10
 | `PUT /api/notifications/preferences` | Any authenticated user | `{ smsEnabled, pushEnabled, phoneNumber? }` | `200` updated preferences | — |
 | `GET /api/reports/sales?eventId=&format=csv\|pdf` | `Organizer` or `Administrator` role | — | `200` file download (`text/csv` or `application/pdf`) | `400` unsupported format; `404` event not found |
 | `GET /api/reports/attendance?eventId=&format=csv\|pdf` | `Organizer` or `Administrator` role | — | `200` file download | `400` unsupported format; `404` event not found |
-| `GET /health`, `GET /ready` | none | — | liveness/readiness | — |
+| `GET /health` | none | — | liveness only | — |
+| `GET /ready` | none | — | readiness: `postgres` (`NotificationDbContext.Database.CanConnectAsync`), `rabbitmq` (short-lived connection open/close). `200` only if both succeed; `503` otherwise. | — |
 
 Report endpoints check the `Organizer`/`Administrator` role via the forwarded identity but do not verify that the calling organizer owns the specific event (would need an extra Catalog REST round trip) — a documented gap, not a silent omission.
 

@@ -8,6 +8,7 @@ using EventBooking.CatalogIdentity.Application.Users.Commands;
 using EventBooking.CatalogIdentity.Application.Users.Queries;
 using EventBooking.CatalogIdentity.Infrastructure.Auth;
 using EventBooking.CatalogIdentity.Infrastructure.Caching;
+using EventBooking.CatalogIdentity.Infrastructure.Health;
 using EventBooking.CatalogIdentity.Infrastructure.Notifications;
 using EventBooking.CatalogIdentity.Infrastructure.Persistence;
 using EventBooking.CatalogIdentity.Infrastructure.Repositories;
@@ -82,6 +83,11 @@ builder.Services.AddScoped<MyEventsHandler>();
 
 builder.Services.AddScoped<CreateFestivalHandler>();
 builder.Services.AddScoped<AddEventToFestivalHandler>();
+
+builder.Services.AddHealthChecks()
+    .AddCheck<PostgresHealthCheck>("postgres", tags: [ServiceObservabilityExtensions.ReadinessTag])
+    .AddCheck<RedisHealthCheck>("redis", tags: [ServiceObservabilityExtensions.ReadinessTag])
+    .AddCheck<RabbitMqHealthCheck>("rabbitmq", tags: [ServiceObservabilityExtensions.ReadinessTag]);
 
 var app = builder.Build();
 

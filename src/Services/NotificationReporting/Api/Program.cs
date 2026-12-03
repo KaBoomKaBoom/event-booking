@@ -6,6 +6,7 @@ using EventBooking.NotificationReporting.Application.Preferences;
 using EventBooking.NotificationReporting.Application.Reporting;
 using EventBooking.NotificationReporting.Domain.Notifications;
 using EventBooking.NotificationReporting.Infrastructure.ExternalClients;
+using EventBooking.NotificationReporting.Infrastructure.Health;
 using EventBooking.NotificationReporting.Infrastructure.Notifications;
 using EventBooking.NotificationReporting.Infrastructure.Persistence;
 using EventBooking.NotificationReporting.Infrastructure.Repositories;
@@ -57,6 +58,10 @@ builder.Services.AddScoped<GetSalesReportHandler>();
 builder.Services.AddScoped<GetAttendanceReportHandler>();
 
 builder.Services.AddHostedService<RabbitMqNotificationConsumer>();
+
+builder.Services.AddHealthChecks()
+    .AddCheck<PostgresHealthCheck>("postgres", tags: [ServiceObservabilityExtensions.ReadinessTag])
+    .AddCheck<RabbitMqHealthCheck>("rabbitmq", tags: [ServiceObservabilityExtensions.ReadinessTag]);
 
 var app = builder.Build();
 

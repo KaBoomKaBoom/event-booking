@@ -90,8 +90,8 @@ Every error response uses the shared `ProblemResponse` shape (`BuildingBlocks.Co
 
 | Method/path | Classification | Behavior |
 |---|---|---|
-| `GET /health` | operational | Liveness only. |
-| `GET /ready` | operational | Currently equivalent to healthy; no readiness-tagged health checks (Postgres/Redis/RabbitMQ reachability) are registered yet — a known gap. |
+| `GET /health` | operational | Liveness only (no readiness-tagged checks run). |
+| `GET /ready` | operational | Readiness: `postgres` (`CatalogDbContext.Database.CanConnectAsync`), `redis` (`IConnectionMultiplexer` ping), `rabbitmq` (short-lived connection open/close against the configured broker). `200` only if all three succeed; `503` otherwise. |
 
 ## Important services
 
@@ -122,14 +122,14 @@ Every error response uses the shared `ProblemResponse` shape (`BuildingBlocks.Co
 
 Implemented: FR-01, FR-02, FR-03 (role recheck in every handler, not just the cookie claim), FR-06, FR-07, FR-09, FR-10, FR-11, FR-12 (without availability), part of FR-05 (organizer approval only), NFR-15 (PBKDF2 ≥100k iterations), NFR-20 (layering), part of NFR-13 (outbox + publisher confirms; see gaps), part of the Redis cache-aside NFR.
 
-Not implemented / deferred: FR-04 (profile/preferences endpoints), the remainder of FR-05 (deactivation, pending-requests view), FR-08 beyond recording `AdmissionMode` (seat/GA inventory itself is Booking's), the availability portion of FR-12 (needs a Booking internal REST endpoint that does not exist yet), readiness health checks for Postgres/Redis/RabbitMQ, RabbitMQ DLX/true dead-lettering, active cache invalidation on event mutation (bounded 60s staleness instead).
+Not implemented / deferred: FR-04 (profile/preferences endpoints), the remainder of FR-05 (deactivation, pending-requests view), FR-08 beyond recording `AdmissionMode` (seat/GA inventory itself is Booking's), the availability portion of FR-12 (needs a Booking internal REST endpoint that does not exist yet), RabbitMQ DLX/true dead-lettering, active cache invalidation on event mutation (bounded 60s staleness instead).
 
 ## Known gaps
 
 1. **No Booking internal REST client yet.** Event detail cannot show availability, and Catalog cancellation does not (and currently cannot) tell Booking to release inventory/cancel bookings — Booking has no internal endpoint to call. This is an open integration point for when Booking's own slice is built, not a Catalog defect.
 2. Cache entries are not invalidated on publish/cancel/update; they simply expire after 60 seconds.
 3. `RabbitMqNotificationOutboxPublisher`'s RabbitMQ.Client 7.3.0 usage (connection/channel/publisher-confirms API) compiles against the real package but has **not been exercised against a running broker** — Docker Compose verification was explicitly deferred by the user. Treat it as implemented-but-unverified.
-4. No readiness-tagged health checks are registered for Postgres/Redis/RabbitMQ; `/ready` is currently equivalent to `/health`.
+4. ~~No readiness-tagged health checks are registered for Postgres/Redis/RabbitMQ~~ — fixed 2026-12-03: `/ready` now runs `PostgresHealthCheck`/`RedisHealthCheck`/`RabbitMqHealthCheck` (`Infrastructure/Health/`), all built on the already-referenced EF Core/StackExchange.Redis/RabbitMQ.Client APIs (no new package). RabbitMQ DLX/true dead-lettering remains a separate, still-open gap (see the roadmap's Hardening phase).
 5. CSRF protection is a hand-rolled double-submit-cookie middleware, not ASP.NET Core's built-in antiforgery system; this was a scope/time trade-off for this slice and should be reviewed against the security specification before relying on it in a later phase.
 6. ~~Logout silently failed the CSRF check~~ — fixed 2026-12-03 (see update log): the frontend never sent `X-Csrf-Token`, so every unsafe request including logout was 403'd before reaching the controller, leaving the session live. See [frontend.md](frontend.md) for the client-side half of the fix.
 7. `GET /api/events/mine` does not gate on `OrganizerApproved` (unlike `POST /api/events`) — an unapproved Organizer gets back an empty list rather than a `403`. This is deliberate: viewing your own (necessarily empty, since `CreateEventHandler` already blocks creation) event list is harmless, and a `403` here would just be a confusing dead end in the organizer dashboard before approval.
