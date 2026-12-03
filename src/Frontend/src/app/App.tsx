@@ -11,6 +11,7 @@ import { ReportsPage } from "../features/reports/ReportsPage";
 import { AdminPage } from "../features/admin/AdminPage";
 import { OrganizerEventsPage } from "../features/organizer/OrganizerEventsPage";
 import { EventFormPage } from "../features/organizer/EventFormPage";
+import { TicketScanPage } from "../features/organizer/TicketScanPage";
 import { RouteGuard } from "./RouteGuard";
 import { NavSession } from "./NavSession";
 import { NotFoundPage } from "./NotFoundPage";
@@ -29,9 +30,14 @@ function RoleNavLinks() {
         </li>
       )}
       {(role === "Organizer" || role === "Administrator") && (
-        <li>
-          <Link to="/reports">Reports</Link>
-        </li>
+        <>
+          <li>
+            <Link to="/reports">Reports</Link>
+          </li>
+          <li>
+            <Link to="/organizer/scan">Scan tickets</Link>
+          </li>
+        </>
       )}
       {role === "Administrator" && (
         <li>
@@ -120,6 +126,14 @@ export function App() {
               element={
                 <RouteGuard allow={["Organizer"]}>
                   <EventFormPage />
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/organizer/scan"
+              element={
+                <RouteGuard allow={["Organizer", "Administrator"]}>
+                  <TicketScanPage />
                 </RouteGuard>
               }
             />

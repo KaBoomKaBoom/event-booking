@@ -56,7 +56,7 @@ roadmap; the frontend's event form no longer offers the dropdown at all and alwa
 | `GET /api/bookings/mine` | ✅ `BookingsPage.tsx`, `TicketsPage.tsx` |
 | `GET /api/bookings/{id}` | ✅ `BookingDetailPage.tsx`, `TicketsPage.tsx` |
 | `POST /api/bookings/{id}/cancel` | ✅ Fixed 2026-12-03 — `BookingDetailPage.tsx` now shows a "Cancel booking" action (with an optional reason input) for `Reserved`/`Issued` bookings. Live-verified both paths: `Reserved` → `Cancelled`; `Issued` → `Refunded` with tickets set to `Cancelled` (the saga's refund-via-original-method step). |
-| `POST /api/tickets/{code}/scan` | ❌ **No check-in/scanning UI at all.** The entire "scan succeeds only once" ticket-validation feature (Organizer/Administrator role-gated) has no corresponding page, button, camera input, or manual-code-entry form anywhere in the frontend. An organizer has no way to actually check attendees in at the door through this app. |
+| `POST /api/tickets/{code}/scan` | ✅ Fixed 2026-12-03 — new `TicketScanPage.tsx` at `/organizer/scan` (Organizer/Administrator), manual code entry (no camera). Live-verified: first scan of a code succeeds (`status: "Used"`); re-scanning the same code correctly returns `409 conflict` ("only an Issued ticket can be scanned"). |
 | `GET /api/internal/bookings/{id}` | 🚫 internal only (correct) |
 
 **Two real gaps, not just missing polish:** booking cancellation and ticket check-in are both
@@ -104,7 +104,7 @@ validation, coarse route policies, rate limiting, correlation IDs"). One thing w
 
 1. **Festivals** — create/browse/group-events — entirely unimplemented in the UI (FR-10).
 2. ~~**Booking cancellation**~~ — **fixed 2026-12-03**, see the `Booking` endpoint table above.
-3. **Ticket check-in/scanning** — `POST /api/tickets/{code}/scan` has no organizer-facing UI.
+3. ~~**Ticket check-in/scanning**~~ — **fixed 2026-12-03**, see the `Booking` endpoint table above.
 4. **Notification preferences** — no settings page for `GET`/`PUT /api/notifications/preferences`.
 5. ~~**Event search filters**~~ — **fixed 2026-12-03.** `category`/`city` are now wired into
    `EventsListPage.tsx` alongside `search`, and a pager was added (see

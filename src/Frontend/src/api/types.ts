@@ -140,6 +140,12 @@ export interface CancelResponse {
   status: BookingStatus;
 }
 
+export interface ScanResponse {
+  ticketId: string;
+  bookingId: string;
+  status: string;
+}
+
 export interface PaymentMethod {
   family: string;
   displayName: string;

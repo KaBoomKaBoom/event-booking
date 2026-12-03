@@ -15,7 +15,7 @@ Vite (`react-ts` template) at `src/Frontend/`, React 19 + TypeScript, React Rout
 - `src/features/events/` — `EventsListPage.tsx` (title/category/city search, Previous/Next pager, loading/empty/error states), `EventDetailPage.tsx` (per-ticket-type quantity inputs, max 6 per CLAUDE.md, reserve action).
 - `src/features/bookings/` — `BookingsPage.tsx` (the signed-in user's bookings), `BookingDetailPage.tsx` (steps 3-5: countdown while `Reserved`, pay, confirmation/tickets, cancel action for `Reserved`/`Issued` — added 2026-12-03).
 - `src/features/tickets/` — `TicketsPage.tsx` (all Issued/Used tickets across the user's bookings), `TicketCard.tsx` (shared QR-fallback rendering).
-- `src/features/organizer/` (new) — `OrganizerEventsPage.tsx` (the `/organizer/events` dashboard: lists `GET /events/mine` with status badges and per-row actions — Edit/Publish on a Draft, Cancel with a reason on a Published event, Clone always), `EventFormPage.tsx` (one form for both create and edit; ticket types can only be set at creation — `UpdateEventRequest` has no `ticketTypes` field, so editing shows the existing ticket types read-only).
+- `src/features/organizer/` (new) — `OrganizerEventsPage.tsx` (the `/organizer/events` dashboard: lists `GET /events/mine` with status badges and per-row actions — Edit/Publish on a Draft, Cancel with a reason on a Published event, Clone always), `EventFormPage.tsx` (one form for both create and edit; ticket types can only be set at creation — `UpdateEventRequest` has no `ticketTypes` field, so editing shows the existing ticket types read-only), `TicketScanPage.tsx` (manual-entry door check-in at `/organizer/scan`, Organizer/Administrator — added 2026-12-03).
 - `src/features/reports/ReportsPage.tsx` — event picker sourced from `/events/mine` for Organizer or the public `/events` list for Administrator (fixed 2026-12-03 — see Runtime status log), CSV/PDF format picker, two `<a>` downloads pointing straight at `GET /api/reports/{sales,attendance}` (that endpoint already sets `Content-Disposition: attachment`, so a same-origin navigation downloads with the session cookie attached — no blob/fetch plumbing needed).
 - `src/features/admin/AdminPage.tsx` — email-substring search (client-side guards the same 2-character minimum the backend enforces, purely to avoid a round trip for an obviously-too-short query — the backend's own `400` is still the real check) plus an inline "Approve as organizer" action per unapproved result, with an optimistic local-state update on success rather than a full re-search.
 - `src/api/` — `types.ts` (flat decimal+currency fields matching the real backend JSON; no nested `Money` type), `client.ts` (typed fetch wrapper, unchanged transport contract).
@@ -73,6 +73,7 @@ Real calls made by this slice, all through the Gateway (`VITE_GATEWAY_BASE_URL`,
 - `POST /bookings/{id}/pay` — `{providerFamily,providerToken,idempotencyKey}` → `PayResponse`. `BookingDetailPage` (steps 3-4 of 5); Booking is the saga orchestrator, so this is the only payment call the frontend ever makes — Payment's own endpoints are `/api/internal/*` and never Gateway-routed.
 - `GET /payment-methods` — `PaymentMethod[]`, public. `BookingDetailPage`.
 - `POST /bookings/{id}/cancel` — `{reason}` → `CancelResponse`. `BookingDetailPage` (added 2026-12-03). Shown for `Reserved`/`Issued` only, matching `BookingFacade.CancelAsync`'s allowed source statuses.
+- `POST /tickets/{code}/scan` — no body → `ScanResponse`. `TicketScanPage` (added 2026-12-03), Organizer/Administrator only.
 - `GET /events/mine?page=&pageSize=` — `PagedResult<MyEventSummaryResponse>`, Organizer only. `OrganizerEventsPage`, `ReportsPage`'s event picker.
 - `POST /events` — `CreateEventRequest` (title/description/venue/schedule/category/city/admissionMode/ticketTypes[]) → `EventIdResponse`. `EventFormPage` (create mode).
 - `PUT /events/{id}` — `UpdateEventRequest` (no `ticketTypes` — fixed at creation). `EventFormPage` (edit mode).
@@ -106,6 +107,16 @@ Not implemented (explicit scope decision, not a gap): the admin dashboard (Slice
 
 ## Runtime status and update log
 
+- 2026-12-03 — Browser-verification follow-up: `POST /api/tickets/{code}/scan` existed server-side
+  (Organizer/Administrator-gated, "a scan succeeds only once" per CLAUDE.md) with no frontend caller.
+  Added `TicketScanPage.tsx` at `/organizer/scan` — manual code-entry only, no camera integration
+  (out of scope); the input re-focuses after every scan for rapid door-side entry. Live-verified via
+  curl against the running stack: scanning a freshly issued ticket's code succeeds (`status: "Used"`);
+  scanning the same code again correctly returns `409 conflict` ("only an Issued ticket can be
+  scanned") rather than a silent no-op. Note for future verification attempts: a bodyless `curl -X
+  POST` sends no `Content-Length` header, which nginx's `/api/` proxy rejects with a bare `400` before
+  it ever reaches the gateway — not a product bug, just a curl quirk (real browser `fetch()` calls
+  always set `Content-Length`); pass `-d ''` when curl-testing any POST with no JSON body.
 - 2026-12-03 — Browser-verification follow-up: `POST /api/bookings/{id}/cancel` existed server-side
   (full saga behind it — release inventory or refund via the original payment method, then enqueue
   the notification) with no frontend caller at all. Added a "Cancel booking" action to
