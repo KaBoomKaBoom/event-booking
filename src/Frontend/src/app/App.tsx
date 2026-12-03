@@ -9,8 +9,37 @@ import { BookingDetailPage } from "../features/bookings/BookingDetailPage";
 import { TicketsPage } from "../features/tickets/TicketsPage";
 import { ReportsPage } from "../features/reports/ReportsPage";
 import { AdminPage } from "../features/admin/AdminPage";
+import { OrganizerEventsPage } from "../features/organizer/OrganizerEventsPage";
+import { EventFormPage } from "../features/organizer/EventFormPage";
 import { RouteGuard } from "./RouteGuard";
 import { NavSession } from "./NavSession";
+import { useSession } from "../state/session";
+
+// Role-conditional nav links. Presentation only - RouteGuard and the services remain the real
+// authorization boundary; this just avoids showing a link to a page the role can't use.
+function RoleNavLinks() {
+  const { role } = useSession();
+
+  return (
+    <>
+      {role === "Organizer" && (
+        <>
+          <li>
+            <Link to="/organizer/events">My events</Link>
+          </li>
+          <li>
+            <Link to="/reports">Reports</Link>
+          </li>
+        </>
+      )}
+      {role === "Administrator" && (
+        <li>
+          <Link to="/admin">Admin</Link>
+        </li>
+      )}
+    </>
+  );
+}
 
 // Root bootstrap/router. Public routes browse/search events; auth routes register/login/refresh;
 // attendee/organizer/administrator routes are guarded client-side for UI shaping only
@@ -34,6 +63,7 @@ export function App() {
               <li>
                 <Link to="/tickets">My tickets</Link>
               </li>
+              <RoleNavLinks />
             </ul>
             <NavSession />
           </nav>
@@ -65,6 +95,30 @@ export function App() {
               element={
                 <RouteGuard allow={["Attendee", "Organizer", "Administrator"]}>
                   <TicketsPage />
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/organizer/events"
+              element={
+                <RouteGuard allow={["Organizer"]}>
+                  <OrganizerEventsPage />
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/organizer/events/new"
+              element={
+                <RouteGuard allow={["Organizer"]}>
+                  <EventFormPage />
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/organizer/events/:eventId/edit"
+              element={
+                <RouteGuard allow={["Organizer"]}>
+                  <EventFormPage />
                 </RouteGuard>
               }
             />
