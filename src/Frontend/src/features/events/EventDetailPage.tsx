@@ -81,14 +81,16 @@ export function EventDetailPage() {
 
   return (
     <section aria-labelledby="event-detail-heading">
-      <h1 id="event-detail-heading">{event.title}</h1>
-      <p>
+      <div className="page-header">
+        <h1 id="event-detail-heading">{event.title}</h1>
+      </div>
+      <p className="meta">
         {event.venue}, {event.city} — {new Date(event.startsAt).toLocaleString()} to{" "}
         {new Date(event.endsAt).toLocaleString()}
       </p>
-      <p>{event.description}</p>
+      <p style={{ marginTop: "var(--space-3)" }}>{event.description}</p>
 
-      <h2>Select tickets</h2>
+      <h2 style={{ marginTop: "var(--space-6)" }}>Select tickets</h2>
       {event.ticketTypes.length === 0 ? (
         <EmptyState message="No ticket types are available for this event yet." />
       ) : (
@@ -118,14 +120,14 @@ export function EventDetailPage() {
       )}
 
       {items.length > 0 && (
-        <p aria-live="polite">
+        <p aria-live="polite" className="num" style={{ marginBottom: "var(--space-4)" }}>
           Estimated total: {estimatedTotal?.toFixed(2)} {currency} (final price confirmed at payment)
         </p>
       )}
 
       {reserveError && <ErrorState message={reserveError} onRetry={handleReserve} />}
 
-      <button type="button" disabled={items.length === 0 || reserving} onClick={handleReserve}>
+      <button type="button" className="btn btn-primary" disabled={items.length === 0 || reserving} onClick={handleReserve}>
         {reserving ? "Reserving…" : "Reserve tickets"}
       </button>
     </section>

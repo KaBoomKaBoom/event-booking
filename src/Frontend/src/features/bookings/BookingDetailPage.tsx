@@ -4,6 +4,7 @@ import { apiClient, ApiError } from "../../api/client";
 import type { BookingDetail, PayResponse, PaymentMethod } from "../../api/types";
 import { Loading, ErrorState, SuccessPanel } from "../../components/RequestState";
 import { ReservationCountdown } from "../../components/ReservationCountdown";
+import { StatusBadge } from "../../components/StatusBadge";
 import { TicketCard } from "../tickets/TicketCard";
 
 // Each simulated provider's adapter validates a family-specific token prefix (never real card data,
@@ -89,20 +90,22 @@ export function BookingDetailPage() {
 
   return (
     <section aria-labelledby="booking-heading">
-      <h1 id="booking-heading">Booking {booking.bookingId.slice(0, 8)}</h1>
-      <p>Status: {booking.status}</p>
+      <div className="page-header">
+        <h1 id="booking-heading">Booking {booking.bookingId.slice(0, 8)}</h1>
+        <StatusBadge status={booking.status} />
+      </div>
 
       {booking.status === "Reserved" && (
         <div>
-          <p>
+          <p className="num" style={{ marginBottom: "var(--space-5)" }}>
             Reservation holds for: <ReservationCountdown expiresAt={booking.expiresAt} onExpired={loadBooking} />
           </p>
 
-          <h2>Pay</h2>
+          <h2 style={{ marginBottom: "var(--space-3)" }}>Pay</h2>
           {methods.length === 0 ? (
             <Loading label="Loading payment methods…" />
           ) : (
-            <div>
+            <div className="field">
               <label htmlFor="payment-method">Payment method</label>
               <select id="payment-method" value={selectedMethod} onChange={(e) => setSelectedMethod(e.target.value)}>
                 {methods.map((method) => (
@@ -114,7 +117,7 @@ export function BookingDetailPage() {
             </div>
           )}
           {payError && <ErrorState message={payError} onRetry={handlePay} />}
-          <button type="button" disabled={paying || !selectedMethod} onClick={handlePay}>
+          <button type="button" className="btn btn-primary" disabled={paying || !selectedMethod} onClick={handlePay}>
             {paying ? "Paying…" : "Pay now"}
           </button>
         </div>

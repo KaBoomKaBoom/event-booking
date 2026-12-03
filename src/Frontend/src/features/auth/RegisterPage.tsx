@@ -52,7 +52,7 @@ export function RegisterPage() {
     <section aria-labelledby="register-heading">
       <h1 id="register-heading">Register</h1>
       <form onSubmit={handleSubmit}>
-        <div>
+        <div className="field">
           <label htmlFor="displayName">Display name</label>
           <input
             id="displayName"
@@ -62,7 +62,7 @@ export function RegisterPage() {
             onChange={(e) => setDisplayName(e.target.value)}
           />
         </div>
-        <div>
+        <div className="field">
           <label htmlFor="email">Email</label>
           <input
             id="email"
@@ -72,7 +72,7 @@ export function RegisterPage() {
             onChange={(e) => setEmail(e.target.value)}
           />
         </div>
-        <div>
+        <div className="field">
           <label htmlFor="password">Password</label>
           <input
             id="password"
@@ -81,11 +81,17 @@ export function RegisterPage() {
             value={password}
             onChange={(e) => setPassword(e.target.value)}
           />
-          <p id="password-hint">At least 10 characters, including an uppercase letter and a digit.</p>
+          <p id="password-hint" className="hint">
+            At least 10 characters, including an uppercase letter and a digit.
+          </p>
         </div>
-        {fieldError && <p role="alert">{fieldError}</p>}
+        {fieldError && (
+          <p role="alert" className="field">
+            {fieldError}
+          </p>
+        )}
         {serverError && <ErrorState message={serverError} />}
-        <button type="submit" disabled={submitting}>
+        <button type="submit" className="btn btn-primary" disabled={submitting}>
           {submitting ? "Creating account…" : "Register"}
         </button>
       </form>

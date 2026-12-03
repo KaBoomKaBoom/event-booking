@@ -19,10 +19,25 @@ export function App() {
   return (
     <SessionProvider>
       <BrowserRouter>
-        <nav aria-label="Primary">
-          <Link to="/">Events</Link> | <Link to="/bookings">My bookings</Link> |{" "}
-          <Link to="/tickets">My tickets</Link> | <NavSession />
-        </nav>
+        <header className="app-header">
+          <nav className="app-nav" aria-label="Primary">
+            <Link to="/" className="brand">
+              Box Office
+            </Link>
+            <ul className="nav-links">
+              <li>
+                <Link to="/">Events</Link>
+              </li>
+              <li>
+                <Link to="/bookings">My bookings</Link>
+              </li>
+              <li>
+                <Link to="/tickets">My tickets</Link>
+              </li>
+            </ul>
+            <NavSession />
+          </nav>
+        </header>
         <main>
           <Routes>
             <Route path="/" element={<EventsListPage />} />

@@ -4,7 +4,9 @@ import { EmptyState } from "../../components/RequestState";
 export function ReportsPage() {
   return (
     <section aria-labelledby="reports-heading">
-      <h1 id="reports-heading">Reports</h1>
+      <div className="page-header">
+        <h1 id="reports-heading">Reports</h1>
+      </div>
       <EmptyState message="Organizer reports are not implemented yet." />
     </section>
   );

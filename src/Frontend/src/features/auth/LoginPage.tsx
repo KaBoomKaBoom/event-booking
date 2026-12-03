@@ -45,7 +45,7 @@ export function LoginPage() {
     <section aria-labelledby="login-heading">
       <h1 id="login-heading">Log in</h1>
       <form onSubmit={handleSubmit}>
-        <div>
+        <div className="field">
           <label htmlFor="email">Email</label>
           <input
             id="email"
@@ -55,7 +55,7 @@ export function LoginPage() {
             onChange={(e) => setEmail(e.target.value)}
           />
         </div>
-        <div>
+        <div className="field">
           <label htmlFor="password">Password</label>
           <input
             id="password"
@@ -65,9 +65,13 @@ export function LoginPage() {
             onChange={(e) => setPassword(e.target.value)}
           />
         </div>
-        {fieldError && <p role="alert">{fieldError}</p>}
+        {fieldError && (
+          <p role="alert" className="field">
+            {fieldError}
+          </p>
+        )}
         {serverError && <ErrorState message={serverError} />}
-        <button type="submit" disabled={submitting}>
+        <button type="submit" className="btn btn-primary" disabled={submitting}>
           {submitting ? "Logging in…" : "Log in"}
         </button>
       </form>

@@ -7,14 +7,17 @@ export function NavSession() {
   const navigate = useNavigate();
 
   if (role === "loading") {
-    return <span>Checking session…</span>;
+    return <span className="session-area">Checking session…</span>;
   }
 
   if (role === null) {
     return (
-      <>
-        <Link to="/login">Log in</Link> | <Link to="/register">Register</Link>
-      </>
+      <span className="session-area">
+        <Link to="/login">Log in</Link>
+        <Link to="/register" className="btn btn-primary">
+          Register
+        </Link>
+      </span>
     );
   }
 
@@ -28,11 +31,11 @@ export function NavSession() {
   }
 
   return (
-    <>
-      <span>Signed in ({role})</span> |{" "}
-      <button type="button" onClick={handleLogout}>
+    <span className="session-area">
+      <span className="role-chip">{role}</span>
+      <button type="button" className="btn btn-secondary" onClick={handleLogout}>
         Log out
       </button>
-    </>
+    </span>
   );
 }
