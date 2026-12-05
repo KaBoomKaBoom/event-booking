@@ -297,6 +297,18 @@ export interface AddEventToFestivalRequest {
   eventId: string;
 }
 
+export interface NotificationSummary {
+  notificationId: string;
+  subject: string;
+  body: string;
+  isRead: boolean;
+  deliveredAt: string;
+}
+
+export interface UnreadCountResponse {
+  unreadCount: number;
+}
+
 export interface UserSearchResult {
   userId: string;
   email: string;

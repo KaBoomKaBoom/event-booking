@@ -2,6 +2,7 @@ using EventBooking.BuildingBlocks.Observability;
 using EventBooking.NotificationReporting.Api.ExceptionHandling;
 using EventBooking.NotificationReporting.Application.Abstractions;
 using EventBooking.NotificationReporting.Application.Events;
+using EventBooking.NotificationReporting.Application.Notifications;
 using EventBooking.NotificationReporting.Application.Preferences;
 using EventBooking.NotificationReporting.Application.Reporting;
 using EventBooking.NotificationReporting.Domain.Notifications;
@@ -41,6 +42,7 @@ builder.Services.AddScoped<IAttendanceProjectionRepository, EfAttendanceProjecti
 builder.Services.AddSingleton<NotificationCreator, EmailNotificationCreator>();
 builder.Services.AddSingleton<NotificationCreator, SmsNotificationCreator>();
 builder.Services.AddSingleton<NotificationCreator, PushNotificationCreator>();
+builder.Services.AddSingleton<NotificationCreator, InAppNotificationCreator>();
 builder.Services.AddSingleton<INotificationSender, SimulatedNotificationSender>();
 
 builder.Services.AddInternalRestClient<ICatalogUserClient, CatalogUserClient>(builder.Configuration, "ServiceCredentials:CatalogBaseUrl");
@@ -58,6 +60,10 @@ builder.Services.AddScoped<GetPreferencesHandler>();
 builder.Services.AddScoped<UpdatePreferencesHandler>();
 builder.Services.AddScoped<GetSalesReportHandler>();
 builder.Services.AddScoped<GetAttendanceReportHandler>();
+builder.Services.AddScoped<GetMyNotificationsHandler>();
+builder.Services.AddScoped<GetUnreadCountHandler>();
+builder.Services.AddScoped<MarkNotificationReadHandler>();
+builder.Services.AddScoped<MarkAllReadHandler>();
 
 builder.Services.AddHostedService<RabbitMqNotificationConsumer>();
 

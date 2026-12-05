@@ -28,6 +28,10 @@ namespace EventBooking.NotificationReporting.Infrastructure.Persistence.Migratio
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("Body")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<int>("Channel")
                         .HasColumnType("integer");
 
@@ -36,6 +40,12 @@ namespace EventBooking.NotificationReporting.Infrastructure.Persistence.Migratio
 
                     b.Property<string>("FailureReason")
                         .HasColumnType("text");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("boolean");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("RecipientUserId")
                         .HasColumnType("uuid");
@@ -46,9 +56,15 @@ namespace EventBooking.NotificationReporting.Infrastructure.Persistence.Migratio
                     b.Property<int>("Status")
                         .HasColumnType("integer");
 
+                    b.Property<string>("Subject")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("SourceMessageId", "Channel");
+
+                    b.HasIndex("RecipientUserId", "Channel", "IsRead");
 
                     b.ToTable("notification_deliveries", (string)null);
                 });

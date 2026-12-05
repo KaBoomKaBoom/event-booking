@@ -13,7 +13,7 @@ See [Notification & Reporting implementation specification](../implementation/10
 - `Domain` — `Notifications/{NotificationChannel, NotificationContent, NotificationProduct, NotificationCreator, NotificationPreferences, NotificationDelivery, ProcessedNotificationMessage}`, `Reporting/{SalesProjection, AttendanceProjection}`. No framework references.
 - `Application` — `Abstractions` (ports), `Events` (`INotificationEventSubscriber`, `NotificationEventPublisher`, `NotificationSendingSubscriber`, `ReportingSubscriber`, `AuditSubscriber`, `NotificationMessageProcessor`), `Preferences` (use cases), `Reporting` (query handlers, `Export/{ReportExporter, CsvReportExporter, PdfReportExporter}`).
 - `Infrastructure` — EF Core (`NotificationDbContext` + repositories), `RabbitMqNotificationConsumer` (the platform's sole RabbitMQ consumer), `SimulatedNotificationSender`, internal REST clients (`CatalogUserClient`, `CatalogEventClient`, `BookingLookupClient`).
-- `Api` — `PreferencesController`, `ReportsController`, `NotificationExceptionMiddleware`, forwarded-identity authentication (shared `BuildingBlocks.Observability.ForwardedIdentityAuthenticationHandler`), composition root.
+- `Api` — `PreferencesController`, `ReportsController`, `NotificationsController` (in-app inbox, added 2026-12-05), `NotificationExceptionMiddleware`, forwarded-identity authentication (shared `BuildingBlocks.Observability.ForwardedIdentityAuthenticationHandler`), composition root.
 
 ### Recipient resolution for Booking-originated messages
 
@@ -29,6 +29,27 @@ See [Notification & Reporting implementation specification](../implementation/10
 
 Added 2026-12-05 (docs/full-functional-test.md defect #2 fix): a new `BookingCascadeSubscriber` also handles `EventCancelled` and calls `IBookingLookupClient.CancelBookingsForEventAsync` → Booking's new `POST /api/internal/events/{eventId}/cancel-bookings`, so every still-active booking for the cancelled event is actually cancelled and refunded, not just logged. This is a business-state-changing REST call made from a notification subscriber, not a notification send — deliberately isolated in its own subscriber so a failure here (e.g. Booking unreachable) never blocks `NotificationSendingSubscriber`'s or `ReportingSubscriber`'s handling of the same message (`NotificationEventPublisher`'s per-subscriber failure isolation).
 
+### In-app notification inbox (derived requirement, added 2026-12-05)
+
+The source spec (`10-notification-reporting-service.md`'s HTTP contract) only names preferences and
+reports — an in-app notification history was not source-defined. It is implemented as a **4th, always-on
+channel**, `NotificationChannel.InApp`, reusing the existing Factory Method/Observer pipeline rather than
+a parallel mechanism: `NotificationSendingSubscriber.SendToAsync` now also calls `SendChannelAsync` for
+`InApp` unconditionally (like `Email`, never gated by `NotificationPreferences` — a user cannot opt out
+of their own in-app history), through a new `InAppNotificationCreator`/`InAppNotificationProduct` pair.
+`SimulatedNotificationSender` treats it exactly like the other three (logs and always succeeds — there is
+no real "send," just a DB write). `NotificationDelivery` was extended with `Subject`, `Body` (populated
+for every channel, not just `InApp`, since the content is already in scope at the one call site that
+builds a delivery row), `IsRead`, and `ReadAt` (meaningful only for `InApp` rows). `EventCancelled` still
+produces no in-app entry directly (no attendee list — same gap as the email fan-out above), but the
+Booking cascade above means affected attendees already get a "Your booking was cancelled" `InApp` entry
+via the per-booking `BookingCancelled` message.
+
+Confirmed with the user: a read notification stays in the list, dimmed, as permanent history rather than
+disappearing; opening the inbox page auto-marks everything currently shown as read
+(`POST /api/notifications/mine/mark-all-read`). `POST /api/notifications/{id}/read` (single-item) also
+exists for completeness even though the frontend only calls the bulk endpoint.
+
 ### Sales/attendance projection gaps
 
 `SalesProjection`/`AttendanceProjection` are both updated incrementally from `TicketIssued`, by `ReportingSubscriber`. Two gaps fixed 2026-12-05 (docs/full-functional-test.md minor issue #1 and defect #4):
@@ -41,7 +62,7 @@ Added 2026-12-05 (docs/full-functional-test.md defect #2 fix): a new `BookingCas
 | Entity | Table | Key fields |
 |---|---|---|
 | `NotificationPreferences` | `notification_preferences` | `UserId` (PK), `EmailAddress`, `PhoneNumber?`, `SmsEnabled`, `PushEnabled` (email is always on and not a stored flag — CLAUDE.md "email is mandatory") |
-| `NotificationDelivery` | `notification_deliveries` | `Id`, `SourceMessageId`, `RecipientUserId`, `Channel`, `Status` (`Sent`/`Failed`), `FailureReason?`, `DeliveredAt` |
+| `NotificationDelivery` | `notification_deliveries` | `Id`, `SourceMessageId`, `RecipientUserId`, `Channel` (`Email`/`Sms`/`Push`/`InApp`), `Status` (`Sent`/`Failed`), `FailureReason?`, `DeliveredAt`, `Subject`, `Body` (added 2026-12-05, populated on every channel), `IsRead`, `ReadAt?` (added 2026-12-05, meaningful only for `InApp` rows) |
 | `ProcessedNotificationMessage` | `processed_notification_messages` | `MessageId` (PK), `MessageType`, `ProcessedAt` |
 | `SalesProjection` | `sales_projections` | `(EventId, TicketTypeId)` (PK), `TicketsSold`, `LastUpdatedAt` |
 | `AttendanceProjection` | `attendance_projections` | `(EventId, TicketTypeId)` (PK), `TicketsIssued`, `TicketsScanned`, `LastUpdatedAt` |
@@ -61,9 +82,18 @@ Added 2026-12-05 (docs/full-functional-test.md defect #2 fix): a new `BookingCas
 
 Report endpoints check the `Organizer`/`Administrator` role via the forwarded identity but do not verify that the calling organizer owns the specific event (would need an extra Catalog REST round trip) — a documented gap, not a silent omission.
 
+**In-app notification inbox (added 2026-12-05, derived requirement — see above):**
+
+| Method/path | Auth | Request | Success | Error cases |
+|---|---|---|---|---|
+| `GET /api/notifications/mine?page=&pageSize=` | Any authenticated user | — | `200 PagedResult<{ notificationId, subject, body, isRead, deliveredAt }>` (own `InApp` rows only, newest first; `pageSize` default 20, max 100) | — |
+| `GET /api/notifications/mine/unread-count` | Any authenticated user | — | `200 { unreadCount }` | — |
+| `POST /api/notifications/mine/mark-all-read` | Any authenticated user | — | `204` | — (idempotent — a repeat call with nothing unread is a no-op) |
+| `POST /api/notifications/{id}/read` | Any authenticated user | — | `204` | `403` the notification belongs to a different user; `404` not found |
+
 ## Important services and collaborators
 
-- **Factory Method** — `NotificationCreator` (abstract) / `EmailNotificationCreator`, `SmsNotificationCreator`, `PushNotificationCreator`: each shapes a channel-neutral `NotificationContent` into its own `NotificationProduct` (`EmailNotificationProduct`/`SmsNotificationProduct`/`PushNotificationProduct`). Callers (`NotificationSendingSubscriber`) depend only on the abstract `NotificationCreator`.
+- **Factory Method** — `NotificationCreator` (abstract) / `EmailNotificationCreator`, `SmsNotificationCreator`, `PushNotificationCreator`, `InAppNotificationCreator` (4th participant, added 2026-12-05): each shapes a channel-neutral `NotificationContent` into its own `NotificationProduct` (`EmailNotificationProduct`/`SmsNotificationProduct`/`PushNotificationProduct`/`InAppNotificationProduct`). Callers (`NotificationSendingSubscriber`) depend only on the abstract `NotificationCreator`.
 - **Observer** — `NotificationEventPublisher` fans each consumed message out to `NotificationSendingSubscriber` (sends simulated notifications via the Factory Method products), `ReportingSubscriber` (updates the sales/attendance projections), `AuditSubscriber` (structured log per message), and `BookingCascadeSubscriber` (added 2026-12-05 — cascades `EventCancelled` into Booking, see above) — each subscriber's exception is caught and logged independently so one failure never blocks the others.
 - **Template Method** — `ReportExporter.Export()` fixes the `LoadData`/`Transform` steps (identity hooks here — rows arrive already queried); `CsvReportExporter` and `PdfReportExporter` each override only `Format`/`Write`. The PDF exporter hand-builds a minimal valid single-page PDF (no new NuGet dependency, per CLAUDE.md "do not introduce ... frameworks ... without approval"); reports over ~45 rows are truncated with a notice line rather than paginated — documented limitation.
 - **`SimulatedNotificationSender`** — logs what would have been sent and always succeeds (CLAUDE.md "providers remain simulated").
@@ -85,6 +115,7 @@ Implements, in this slice: the sole-consumer RabbitMQ architecture with processe
 
 ## Known gaps / deferred verification
 
+- **In-app notification inbox added 2026-12-05** (derived requirement — see above). Live-verified against the running Compose stack: a fresh registration produces an unread `InApp` row visible via `GET /notifications/mine`; `POST /notifications/mine/mark-all-read` clears the unread count while the item remains listed with `isRead: true`; `POST /notifications/{id}/read` returns `403` for a notification belonging to a different user and `404` for a nonexistent id.
 - **24-hour reminder scheduler and `ReminderClaims`** are not implemented. The spec's "required" notification list (booking confirmation, payment success, ticket issue, cancellation, refund, 24h reminder) only partially maps onto the actual fixed RabbitMQ message set (`UserRegistered`/`EventCancelled`/`TicketIssued`/`BookingCancelled`/`PaymentFailed`/`RefundCompleted`); a reminder needs a time-based scheduler independent of message consumption, deferred.
 - **`EventCancelled` per-attendee email fan-out** is still not implemented (the business-state cascade into Booking is, as of 2026-12-05 — see above); `EventCancelledPayload` still carries no list of affected ticket holders for `NotificationSendingSubscriber` to email.
 - ~~Revenue amounts and ticket-scan counts are not tracked~~ — fixed 2026-12-05, see "Sales/attendance projection gaps" above.

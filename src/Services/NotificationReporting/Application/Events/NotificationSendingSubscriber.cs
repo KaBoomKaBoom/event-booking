@@ -89,6 +89,10 @@ public sealed class NotificationSendingSubscriber(
     {
         await SendChannelAsync(NotificationChannel.Email, preferences.EmailAddress, preferences.UserId, content, messageId, cancellationToken);
 
+        // InApp is mandatory like Email - it backs the notification inbox and is never gated by
+        // preferences (derived decision, not source-defined; see docs/components/notification-reporting-service.md).
+        await SendChannelAsync(NotificationChannel.InApp, preferences.UserId.ToString(), preferences.UserId, content, messageId, cancellationToken);
+
         if (preferences.SmsEnabled && !string.IsNullOrWhiteSpace(preferences.PhoneNumber))
         {
             await SendChannelAsync(NotificationChannel.Sms, preferences.PhoneNumber, preferences.UserId, content, messageId, cancellationToken);
@@ -109,8 +113,8 @@ public sealed class NotificationSendingSubscriber(
         var succeeded = await sender.SendAsync(product, cancellationToken);
 
         var delivery = succeeded
-            ? NotificationDelivery.Sent(messageId, userId, channel, now)
-            : NotificationDelivery.Failed(messageId, userId, channel, "simulated_provider_failure", now);
+            ? NotificationDelivery.Sent(messageId, userId, channel, content.Subject, content.Body, now)
+            : NotificationDelivery.Failed(messageId, userId, channel, "simulated_provider_failure", content.Subject, content.Body, now);
 
         await deliveryRepository.AddAsync(delivery, cancellationToken);
     }

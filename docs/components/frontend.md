@@ -56,6 +56,8 @@ Defined in `src/api/types.ts`, matching the real Catalog/Booking/Payment respons
 | `TicketSummary` | `{ticketId,ticketTypeId,qrCode,status}` | Part of `BookingDetail.tickets`. |
 | `BookingDetail` | `{bookingId,eventId,status,paymentStatus,total,currency,expiresAt,tickets}` | `total`/`currency`/`tickets` are `null`/empty until paid/issued. |
 | `PaymentMethod` | `{family,displayName}` | From `GET /payment-methods`; values: Card, PayPal, BankTransfer. |
+| `NotificationSummary` | `{notificationId,subject,body,isRead,deliveredAt}` | From `GET /notifications/mine` (added 2026-12-05, derived requirement). |
+| `UnreadCountResponse` | `{unreadCount}` | From `GET /notifications/mine/unread-count`, polled by `NavSession` for the nav badge. |
 
 No client-side persistent entity/store exists; `SessionProvider` holds only an in-memory `role`/`userId` for UI shaping, re-derived from the server on every page load via `/auth/refresh`.
 
@@ -82,6 +84,8 @@ Real calls made by this slice, all through the Gateway (`VITE_GATEWAY_BASE_URL`,
 - `POST /bookings/{id}/cancel` — `{reason}` → `CancelResponse`. `BookingDetailPage` (added 2026-12-03). Shown for `Reserved`/`Issued` only, matching `BookingFacade.CancelAsync`'s allowed source statuses.
 - `POST /tickets/{code}/scan` — no body → `ScanResponse`. `TicketScanPage` (added 2026-12-03), Organizer/Administrator only.
 - `GET`/`PUT /notifications/preferences` — `PreferencesResponse` / `{smsEnabled,pushEnabled,phoneNumber?}` → `PreferencesResponse`. `PreferencesPage` (added 2026-12-03), any authenticated role.
+- `GET /notifications/mine?page=` — `PagedResult<NotificationSummary>`. `NotificationsPage` (added 2026-12-05, derived requirement), any authenticated role; opening the page also fires `POST /notifications/mine/mark-all-read` (no body, `204`) once the list loads.
+- `GET /notifications/mine/unread-count` — `UnreadCountResponse`. `NavSession`, polled every 30s for the nav badge.
 - `POST /promo-codes` — `CreatePromoCodeRequest` → `PromoCodeIdResponse`. `PromoCodesPage` (added 2026-12-03), Organizer/Administrator.
 - `GET /promo-codes?eventId=` — `PromoCodeResponse[]` (bare array, not `PagedResult`). `PromoCodesPage`.
 - `GET /events/mine?page=&pageSize=` — `PagedResult<MyEventSummaryResponse>`, Organizer only. `OrganizerEventsPage`, `ReportsPage`'s event picker.
@@ -103,6 +107,8 @@ Real calls made by this slice, all through the Gateway (`VITE_GATEWAY_BASE_URL`,
 - `ReservationCountdown` — ticks every second off `Date.parse(expiresAt) - Date.now()`, calls `onExpired` once at zero; wired into `BookingDetailPage` to re-fetch booking state on expiry.
 - `TicketCard` — renders a real scannable QR code (via `react-qr-code` — user-approved dependency addition, see Build and deploy configuration below) from a ticket's `qrCode`, plus the monospace fallback text alongside it for screen readers, a failed scan, or a support call. Both the accessible-fallback and scannable-image requirements (FR/NFR per 05-frontend-specification.md) are now met.
 - `RequestState` components — used by every page for loading/empty/error/success states.
+- `NotificationsPage` (added 2026-12-05) — the in-app notification inbox; paginated list (`PagedResult<NotificationSummary>`), read notifications stay listed, dimmed, as history; opening the page auto-marks everything currently shown as read.
+- `NavSession`'s unread badge (added 2026-12-05) — polls `GET /notifications/mine/unread-count` every 30s while logged in; a failed poll is swallowed (badge is a convenience, never blocks the rest of the nav).
 
 Not implemented (explicit scope decision, not a gap): the admin dashboard (Slice G, next), SMS/push preference UI, promo-code entry UI (the `/bookings` request contract supports `promoCode` but no page collects one yet), Lighthouse/accessibility measurement (deferred per [12-testing-and-quality.md](../implementation/12-testing-and-quality.md)), seat-map UI for `NumberedSeats` admission mode (the dropdown exists on `EventFormPage`; optional seating itself is explicitly deferred per the roadmap).
 
@@ -117,6 +123,11 @@ Not implemented (explicit scope decision, not a gap): the admin dashboard (Slice
 
 ## Runtime status and update log
 
+- 2026-12-05 — Added the in-app notification inbox (derived requirement, not in the source spec):
+  `NotificationsPage` at `/notifications`, and an unread-count badge in `NavSession` polled every 30s.
+  Live-verified against the running Compose stack: a fresh registration's welcome notification shows up
+  unread via the backend's `GET /notifications/mine`; marking read clears the unread count while the
+  item stays listed, dimmed; a notification belonging to a different user correctly 403s.
 - 2026-12-05 — Frontend-side fixes from `docs/full-functional-test.md`'s manual pass: `PreferencesPage`
   now blocks "Save" client-side when SMS is enabled with no phone number, matching the backend's new
   `400` (minor issue #2); `BookingsPage` shows each booking's event title (`BookingSummary.eventTitle`,

@@ -35,3 +35,11 @@ public sealed class PushNotificationCreator : NotificationCreator
     public override NotificationProduct Create(Guid recipientUserId, string recipientContact, NotificationContent content) =>
         new PushNotificationProduct(recipientUserId, recipientContact, content.Subject, content.Body);
 }
+
+public sealed class InAppNotificationCreator : NotificationCreator
+{
+    public override NotificationChannel Channel => NotificationChannel.InApp;
+
+    public override NotificationProduct Create(Guid recipientUserId, string recipientContact, NotificationContent content) =>
+        new InAppNotificationProduct(recipientUserId, recipientContact, content.Subject, content.Body);
+}

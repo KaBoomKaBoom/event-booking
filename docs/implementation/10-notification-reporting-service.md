@@ -14,6 +14,12 @@ Consume `UserRegistered`, `EventCancelled`, `TicketIssued`, `BookingCancelled`, 
 
 Email is mandatory when a valid address exists; SMS and push are simulated and preference-controlled. Booking confirmation, payment success/failure, ticket issue, cancellation, refund and a 24-hour reminder are required. A scheduler claims reminders by event time and idempotency key; timezone and exact scheduling policy are open.
 
+**Derived addition (2026-12-05):** delivery is also recorded on a 4th, always-on in-app channel (never
+preference-gated), with per-user read/unread state, surfaced via `GET /api/notifications/mine` and
+related endpoints — see `docs/components/notification-reporting-service.md`. This is additive to the
+boundary above, not a replacement for it; the source spec itself names only preferences and reports in
+its HTTP contract.
+
 ## Projections and exports
 
 Maintain event/ticket-type sales, paid/reversed revenue, tickets sold, tickets scanned and attendance ratio from REST-collected data. Reports expose generated-at/freshness metadata. Refunds/cancellations must reverse configured revenue metrics; the definition of revenue is an open decision. A report rebuild re-queries source services and must not resend notification messages.

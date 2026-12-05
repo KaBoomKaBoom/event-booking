@@ -14,6 +14,7 @@ public sealed class SimulatedNotificationSender(ILogger<SimulatedNotificationSen
             EmailNotificationProduct email => $"Email to {email.RecipientContact}: {email.Subject}",
             SmsNotificationProduct sms => $"SMS to {sms.RecipientContact}: {sms.Text}",
             PushNotificationProduct push => $"Push to user {push.RecipientUserId}: {push.Title}",
+            InAppNotificationProduct inApp => $"In-app to user {inApp.RecipientUserId}: {inApp.Title}",
             _ => $"Unknown notification product type {product.GetType().Name}",
         };
 

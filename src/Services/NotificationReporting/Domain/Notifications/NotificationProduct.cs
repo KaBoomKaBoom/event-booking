@@ -44,3 +44,11 @@ public sealed class PushNotificationProduct(Guid recipientUserId, string recipie
     public string Title { get; } = title;
     public string Body { get; } = body;
 }
+
+public sealed class InAppNotificationProduct(Guid recipientUserId, string recipientContact, string title, string body)
+    : NotificationProduct(recipientUserId, recipientContact)
+{
+    public override NotificationChannel Channel => NotificationChannel.InApp;
+    public string Title { get; } = title;
+    public string Body { get; } = body;
+}

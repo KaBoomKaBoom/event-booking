@@ -17,6 +17,7 @@ import { EventFormPage } from "../features/organizer/EventFormPage";
 import { TicketScanPage } from "../features/organizer/TicketScanPage";
 import { PromoCodesPage } from "../features/organizer/PromoCodesPage";
 import { PreferencesPage } from "../features/settings/PreferencesPage";
+import { NotificationsPage } from "../features/notifications/NotificationsPage";
 import { RouteGuard } from "./RouteGuard";
 import { NavSession } from "./NavSession";
 import { NotFoundPage } from "./NotFoundPage";
@@ -160,6 +161,14 @@ export function App() {
               element={
                 <RouteGuard allow={["Attendee", "Organizer", "Administrator"]}>
                   <PreferencesPage />
+                </RouteGuard>
+              }
+            />
+            <Route
+              path="/notifications"
+              element={
+                <RouteGuard allow={["Attendee", "Organizer", "Administrator"]}>
+                  <NotificationsPage />
                 </RouteGuard>
               }
             />

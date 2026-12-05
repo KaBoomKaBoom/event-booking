@@ -26,6 +26,7 @@ public sealed class NotificationDbContext(DbContextOptions<NotificationDbContext
             cfg.ToTable("notification_deliveries");
             cfg.HasKey(d => d.Id);
             cfg.HasIndex(d => new { d.SourceMessageId, d.Channel });
+            cfg.HasIndex(d => new { d.RecipientUserId, d.Channel, d.IsRead });
         });
 
         modelBuilder.Entity<ProcessedNotificationMessage>(cfg =>
