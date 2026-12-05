@@ -136,21 +136,23 @@ export function EventFormPage() {
           <label htmlFor="venue">Venue</label>
           <input id="venue" type="text" value={venue} onChange={(e) => setVenue(e.target.value)} required />
         </div>
-        <div className="field">
-          <label htmlFor="city">City</label>
-          <input id="city" type="text" value={city} onChange={(e) => setCity(e.target.value)} required />
-        </div>
-        <div className="field">
-          <label htmlFor="category">Category</label>
-          <input id="category" type="text" value={category} onChange={(e) => setCategory(e.target.value)} required />
-        </div>
-        <div className="field">
-          <label htmlFor="startsAt">Starts at</label>
-          <input id="startsAt" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} required />
-        </div>
-        <div className="field">
-          <label htmlFor="endsAt">Ends at</label>
-          <input id="endsAt" type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} required />
+        <div className="field-grid">
+          <div className="field">
+            <label htmlFor="city">City</label>
+            <input id="city" type="text" value={city} onChange={(e) => setCity(e.target.value)} required />
+          </div>
+          <div className="field">
+            <label htmlFor="category">Category</label>
+            <input id="category" type="text" value={category} onChange={(e) => setCategory(e.target.value)} required />
+          </div>
+          <div className="field">
+            <label htmlFor="startsAt">Starts at</label>
+            <input id="startsAt" type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} required />
+          </div>
+          <div className="field">
+            <label htmlFor="endsAt">Ends at</label>
+            <input id="endsAt" type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} required />
+          </div>
         </div>
 
         {!isEdit && (
@@ -169,48 +171,50 @@ export function EventFormPage() {
                   <label htmlFor={`tt-name-${index}`}>Name</label>
                   <input id={`tt-name-${index}`} type="text" value={ticketType.name} onChange={(e) => updateTicketType(index, { name: e.target.value })} required />
                 </div>
-                <div className="field">
-                  <label htmlFor={`tt-price-${index}`}>Price</label>
-                  <input
-                    id={`tt-price-${index}`}
-                    type="number"
-                    min={0}
-                    step="0.01"
-                    value={ticketType.price}
-                    onChange={(e) => updateTicketType(index, { price: Number(e.target.value) })}
-                    required
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor={`tt-quantity-${index}`}>Quantity</label>
-                  <input
-                    id={`tt-quantity-${index}`}
-                    type="number"
-                    min={1}
-                    value={ticketType.quantity}
-                    onChange={(e) => updateTicketType(index, { quantity: Number(e.target.value) })}
-                    required
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor={`tt-sales-start-${index}`}>Sales start</label>
-                  <input
-                    id={`tt-sales-start-${index}`}
-                    type="datetime-local"
-                    value={ticketType.salesStart}
-                    onChange={(e) => updateTicketType(index, { salesStart: e.target.value })}
-                    required
-                  />
-                </div>
-                <div className="field">
-                  <label htmlFor={`tt-sales-end-${index}`}>Sales end</label>
-                  <input
-                    id={`tt-sales-end-${index}`}
-                    type="datetime-local"
-                    value={ticketType.salesEnd}
-                    onChange={(e) => updateTicketType(index, { salesEnd: e.target.value })}
-                    required
-                  />
+                <div className="field-grid">
+                  <div className="field">
+                    <label htmlFor={`tt-price-${index}`}>Price</label>
+                    <input
+                      id={`tt-price-${index}`}
+                      type="number"
+                      min={0}
+                      step="0.01"
+                      value={ticketType.price}
+                      onChange={(e) => updateTicketType(index, { price: Number(e.target.value) })}
+                      required
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor={`tt-quantity-${index}`}>Quantity</label>
+                    <input
+                      id={`tt-quantity-${index}`}
+                      type="number"
+                      min={1}
+                      value={ticketType.quantity}
+                      onChange={(e) => updateTicketType(index, { quantity: Number(e.target.value) })}
+                      required
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor={`tt-sales-start-${index}`}>Sales start</label>
+                    <input
+                      id={`tt-sales-start-${index}`}
+                      type="datetime-local"
+                      value={ticketType.salesStart}
+                      onChange={(e) => updateTicketType(index, { salesStart: e.target.value })}
+                      required
+                    />
+                  </div>
+                  <div className="field">
+                    <label htmlFor={`tt-sales-end-${index}`}>Sales end</label>
+                    <input
+                      id={`tt-sales-end-${index}`}
+                      type="datetime-local"
+                      value={ticketType.salesEnd}
+                      onChange={(e) => updateTicketType(index, { salesEnd: e.target.value })}
+                      required
+                    />
+                  </div>
                 </div>
                 {ticketTypes.length > 1 && (
                   <button type="button" className="btn btn-link" onClick={() => setTicketTypes((prev) => prev.filter((_, i) => i !== index))}>

@@ -6,10 +6,11 @@ import { StatusBadge } from "../../components/StatusBadge";
 // (05-frontend-specification.md "UX contract"). react-qr-code (user-approved addition, see
 // docs/components/frontend.md) renders a real scannable code from ticket.qrCode; the monospace
 // fallback text stays alongside it for screen readers, a failed scan, or a support call.
-export function TicketCard({ ticket }: { ticket: TicketSummary }) {
+export function TicketCard({ ticket, ticketTypeName }: { ticket: TicketSummary; ticketTypeName?: string }) {
   return (
     <div className="ticket-card" aria-label={`Ticket ${ticket.status}`}>
       <StatusBadge status={ticket.status} />
+      {ticketTypeName && <h3>{ticketTypeName}</h3>}
       <hr className="ticket-stub-divider" />
       <p className="ticket-admit">Admit one. Show this at the gate.</p>
       {ticket.qrCode && (

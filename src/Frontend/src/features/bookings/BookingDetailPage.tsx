@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { apiClient, ApiError } from "../../api/client";
-import type { BookingDetail, CancelResponse, PayResponse, PaymentMethod } from "../../api/types";
+import type { BookingDetail, CancelResponse, EventDetail, PayResponse, PaymentMethod } from "../../api/types";
 import { Loading, ErrorState, SuccessPanel } from "../../components/RequestState";
 import { ReservationCountdown } from "../../components/ReservationCountdown";
 import { StatusBadge } from "../../components/StatusBadge";
+import { BookingSteps } from "./BookingSteps";
 import { TicketCard } from "../tickets/TicketCard";
 
 // Each simulated provider's adapter validates a family-specific token prefix (never real card data,
@@ -32,6 +33,7 @@ export function BookingDetailPage() {
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [cancelReason, setCancelReason] = useState("");
   const [showCancelForm, setShowCancelForm] = useState(false);
+  const [event, setEvent] = useState<EventDetail | null>(null);
 
   const loadBooking = useCallback(() => {
     if (!bookingId) return;
@@ -48,6 +50,18 @@ export function BookingDetailPage() {
   }, [bookingId]);
 
   useEffect(loadBooking, [loadBooking]);
+
+  useEffect(() => {
+    if (state.status !== "ready") return;
+    const controller = new AbortController();
+    // GET /events/{id} is already public (same endpoint EventDetailPage uses) - no backend change
+    // needed to show the event name here instead of just the booking's own id.
+    apiClient
+      .getRetryable<EventDetail>(`/events/${state.booking.eventId}`, { signal: controller.signal })
+      .then(setEvent)
+      .catch(() => setEvent(null));
+    return () => controller.abort();
+  }, [state]);
 
   useEffect(() => {
     if (state.status === "ready" && state.booking.status === "Reserved" && methods.length === 0) {
@@ -112,9 +126,10 @@ export function BookingDetailPage() {
   return (
     <section aria-labelledby="booking-heading">
       <div className="page-header">
-        <h1 id="booking-heading">Booking {booking.bookingId.slice(0, 8)}</h1>
+        <h1 id="booking-heading">{event?.title ?? `Booking ${booking.bookingId.slice(0, 8)}`}</h1>
         <StatusBadge status={booking.status} />
       </div>
+      <BookingSteps status={booking.status} />
 
       {booking.status === "Reserved" && (
         <div>
@@ -144,6 +159,13 @@ export function BookingDetailPage() {
         </div>
       )}
 
+      {booking.status === "Paid" && (
+        <SuccessPanel>
+          Payment received — {booking.total?.toFixed(2)} {booking.currency}. Finalizing your tickets, this
+          page will update shortly.
+        </SuccessPanel>
+      )}
+
       {(booking.status === "Issued" || booking.status === "Used") && (
         <div>
           <SuccessPanel>
@@ -153,7 +175,10 @@ export function BookingDetailPage() {
           <ul className="ticket-list">
             {booking.tickets.map((ticket) => (
               <li key={ticket.ticketId}>
-                <TicketCard ticket={ticket} />
+                <TicketCard
+                  ticket={ticket}
+                  ticketTypeName={event?.ticketTypes.find((t) => t.ticketTypeId === ticket.ticketTypeId)?.name}
+                />
               </li>
             ))}
           </ul>

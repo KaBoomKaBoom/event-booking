@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiClient, ApiError } from "../../api/client";
-import type { BookingDetail, BookingSummary } from "../../api/types";
+import type { BookingDetail, BookingSummary, EventDetail } from "../../api/types";
 import { Loading, EmptyState, ErrorState } from "../../components/RequestState";
 import { TicketCard } from "./TicketCard";
 
 interface TicketGroup {
   bookingId: string;
   eventId: string;
+  eventTitle: string | null;
   tickets: BookingDetail["tickets"];
 }
 
@@ -18,6 +19,7 @@ export function TicketsPage() {
   const [state, setState] = useState<
     { status: "loading" } | { status: "error"; message: string } | { status: "ready"; groups: TicketGroup[] }
   >({ status: "loading" });
+  const [ticketTypeNames, setTicketTypeNames] = useState<Record<string, string>>({});
 
   function load() {
     const controller = new AbortController();
@@ -29,12 +31,33 @@ export function TicketsPage() {
         const details = await Promise.all(
           ticketed.map((b) => apiClient.getRetryable<BookingDetail>(`/bookings/${b.bookingId}`, { signal: controller.signal })),
         );
+        const eventTitleByBookingId = new Map(ticketed.map((b) => [b.bookingId, b.eventTitle]));
         setState({
           status: "ready",
           groups: details
             .filter((detail) => detail.tickets.length > 0)
-            .map((detail) => ({ bookingId: detail.bookingId, eventId: detail.eventId, tickets: detail.tickets })),
+            .map((detail) => ({
+              bookingId: detail.bookingId,
+              eventId: detail.eventId,
+              eventTitle: eventTitleByBookingId.get(detail.bookingId) ?? null,
+              tickets: detail.tickets,
+            })),
         });
+
+        // GET /events/{id} is already public (same endpoint EventDetailPage uses) - fetched once per
+        // distinct event to resolve ticketTypeId -> name without any backend change.
+        const distinctEventIds = [...new Set(details.map((d) => d.eventId))];
+        const events = await Promise.all(
+          distinctEventIds.map((id) =>
+            apiClient.getRetryable<EventDetail>(`/events/${id}`, { signal: controller.signal }).catch(() => null),
+          ),
+        );
+        const names: Record<string, string> = {};
+        for (const event of events) {
+          if (!event) continue;
+          for (const ticketType of event.ticketTypes) names[ticketType.ticketTypeId] = ticketType.name;
+        }
+        setTicketTypeNames(names);
       })
       .catch((error) => {
         if (error instanceof ApiError) {
@@ -62,12 +85,12 @@ export function TicketsPage() {
         state.groups.map((group) => (
           <div key={group.bookingId}>
             <h2>
-              <Link to={`/bookings/${group.bookingId}`}>Booking {group.bookingId.slice(0, 8)}</Link>
+              <Link to={`/bookings/${group.bookingId}`}>{group.eventTitle ?? `Booking ${group.bookingId.slice(0, 8)}`}</Link>
             </h2>
             <ul className="ticket-list">
               {group.tickets.map((ticket) => (
                 <li key={ticket.ticketId}>
-                  <TicketCard ticket={ticket} />
+                  <TicketCard ticket={ticket} ticketTypeName={ticketTypeNames[ticket.ticketTypeId]} />
                 </li>
               ))}
             </ul>

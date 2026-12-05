@@ -4,6 +4,7 @@ import { apiClient, ApiError } from "../../api/client";
 import type { EventDetail, ReserveRequest, ReserveResponse } from "../../api/types";
 import { Loading, EmptyState, ErrorState } from "../../components/RequestState";
 import { useSession } from "../../state/session";
+import { formatDateTime } from "../../utils/formatDate";
 
 // FR-12 (event detail) plus the first two steps of the five-step booking flow
 // (05-frontend-specification.md "select tickets, review/quote"): quantities are chosen here and the
@@ -88,8 +89,8 @@ export function EventDetailPage() {
         <h1 id="event-detail-heading">{event.title}</h1>
       </div>
       <p className="meta">
-        {event.venue}, {event.city} — {new Date(event.startsAt).toLocaleString()} to{" "}
-        {new Date(event.endsAt).toLocaleString()}
+        {event.venue}, {event.city} — {formatDateTime(event.startsAt)} to{" "}
+        {formatDateTime(event.endsAt)}
       </p>
       <p style={{ marginTop: "var(--space-3)" }}>{event.description}</p>
 
@@ -100,23 +101,25 @@ export function EventDetailPage() {
         <ul className="ticket-type-list">
           {event.ticketTypes.map((ticketType) => (
             <li key={ticketType.ticketTypeId}>
-              <label htmlFor={`qty-${ticketType.ticketTypeId}`}>
-                {ticketType.name} — {ticketType.price.toFixed(2)} {ticketType.currency}
-              </label>
-              <input
-                id={`qty-${ticketType.ticketTypeId}`}
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={6}
-                value={quantities[ticketType.ticketTypeId] ?? 0}
-                onChange={(e) =>
-                  setQuantities((prev) => ({
-                    ...prev,
-                    [ticketType.ticketTypeId]: Math.max(0, Math.min(6, Number(e.target.value) || 0)),
-                  }))
-                }
-              />
+              <div className="field">
+                <label htmlFor={`qty-${ticketType.ticketTypeId}`}>
+                  {ticketType.name} — {ticketType.price.toFixed(2)} {ticketType.currency}
+                </label>
+                <input
+                  id={`qty-${ticketType.ticketTypeId}`}
+                  type="number"
+                  inputMode="numeric"
+                  min={0}
+                  max={6}
+                  value={quantities[ticketType.ticketTypeId] ?? 0}
+                  onChange={(e) =>
+                    setQuantities((prev) => ({
+                      ...prev,
+                      [ticketType.ticketTypeId]: Math.max(0, Math.min(6, Number(e.target.value) || 0)),
+                    }))
+                  }
+                />
+              </div>
             </li>
           ))}
         </ul>

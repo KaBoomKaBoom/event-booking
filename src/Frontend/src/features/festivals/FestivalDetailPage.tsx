@@ -4,6 +4,7 @@ import { apiClient, ApiError } from "../../api/client";
 import type { FestivalDetail } from "../../api/types";
 import { EmptyState, ErrorState, Loading } from "../../components/RequestState";
 import { StatusBadge } from "../../components/StatusBadge";
+import { formatDateTime } from "../../utils/formatDate";
 
 // FR-10: festival detail. Booking a festival "as one unit" is an open question not yet resolved at
 // the Booking-service level (docs/implementation/16-open-questions-and-assumptions.md) - tickets are
@@ -43,7 +44,7 @@ export function FestivalDetailPage() {
         <StatusBadge status={festival.status} />
       </div>
       <p className="meta">
-        {new Date(festival.startsAt).toLocaleString()} to {new Date(festival.endsAt).toLocaleString()}
+        {formatDateTime(festival.startsAt)} to {formatDateTime(festival.endsAt)}
         {festival.minPrice !== null && ` — from ${festival.minPrice.toFixed(2)} ${festival.currency}`}
       </p>
       <p style={{ marginTop: "var(--space-3)" }}>Tickets are booked per event below.</p>
@@ -60,7 +61,7 @@ export function FestivalDetailPage() {
                   <h3>{event.title}</h3>
                 </Link>
                 <p className="meta">
-                  {event.venue}, {event.city} — {new Date(event.startsAt).toLocaleString()}
+                  {event.venue}, {event.city} — {formatDateTime(event.startsAt)}
                 </p>
               </div>
               <p className="price">

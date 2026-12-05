@@ -4,6 +4,8 @@ import { apiClient, ApiError } from "../../api/client";
 import type { EventIdResponse, MyEventSummary, PagedResult } from "../../api/types";
 import { Loading, EmptyState, ErrorState } from "../../components/RequestState";
 import { StatusBadge } from "../../components/StatusBadge";
+import { RowMenu } from "../../components/RowMenu";
+import { formatDateTime } from "../../utils/formatDate";
 
 type RowAction = { kind: "cancel"; reason: string } | { kind: "clone"; newStartsAt: string; newEndsAt: string } | null;
 
@@ -108,7 +110,7 @@ export function OrganizerEventsPage() {
                     <strong>{event.title}</strong>{" "}
                     <StatusBadge status={event.status} />
                     <p className="meta">
-                      {event.venue}, {event.city} — {new Date(event.startsAt).toLocaleString()}
+                      {event.venue}, {event.city} — {formatDateTime(event.startsAt)}
                     </p>
                   </div>
                   <div className="page-header-actions">
@@ -132,34 +134,42 @@ export function OrganizerEventsPage() {
                         Cancel
                       </button>
                     )}
-                    <Link to={`/organizer/events/${event.eventId}/promo-codes`} className="btn btn-secondary">
-                      Promo codes
-                    </Link>
-                    <button
-                      type="button"
-                      className="btn btn-link"
-                      disabled={busy}
-                      onClick={() =>
-                        setRowActions((prev) => ({ ...prev, [event.eventId]: { kind: "clone", newStartsAt: "", newEndsAt: "" } }))
-                      }
-                    >
-                      Clone
-                    </button>
+                    <RowMenu label="More">
+                      <li role="none">
+                        <Link to={`/organizer/events/${event.eventId}/promo-codes`} role="menuitem">
+                          Promo codes
+                        </Link>
+                      </li>
+                      <li role="none">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          disabled={busy}
+                          onClick={() =>
+                            setRowActions((prev) => ({ ...prev, [event.eventId]: { kind: "clone", newStartsAt: "", newEndsAt: "" } }))
+                          }
+                        >
+                          Clone
+                        </button>
+                      </li>
+                    </RowMenu>
                   </div>
                 </div>
 
                 {action?.kind === "cancel" && (
-                  <div className="field" style={{ marginTop: "var(--space-3)" }}>
-                    <label htmlFor={`cancel-reason-${event.eventId}`}>Reason for cancelling</label>
-                    <input
-                      id={`cancel-reason-${event.eventId}`}
-                      type="text"
-                      value={action.reason}
-                      onChange={(e) =>
-                        setRowActions((prev) => ({ ...prev, [event.eventId]: { kind: "cancel", reason: e.target.value } }))
-                      }
-                    />
-                    <div className="page-header-actions" style={{ marginTop: "var(--space-2)" }}>
+                  <div className="row-action-panel">
+                    <div className="field">
+                      <label htmlFor={`cancel-reason-${event.eventId}`}>Reason for cancelling</label>
+                      <input
+                        id={`cancel-reason-${event.eventId}`}
+                        type="text"
+                        value={action.reason}
+                        onChange={(e) =>
+                          setRowActions((prev) => ({ ...prev, [event.eventId]: { kind: "cancel", reason: e.target.value } }))
+                        }
+                      />
+                    </div>
+                    <div className="page-header-actions">
                       <button
                         type="button"
                         className="btn btn-danger"
@@ -180,32 +190,38 @@ export function OrganizerEventsPage() {
                 )}
 
                 {action?.kind === "clone" && (
-                  <div className="field" style={{ marginTop: "var(--space-3)" }}>
-                    <label htmlFor={`clone-start-${event.eventId}`}>New start</label>
-                    <input
-                      id={`clone-start-${event.eventId}`}
-                      type="datetime-local"
-                      value={action.newStartsAt}
-                      onChange={(e) =>
-                        setRowActions((prev) => ({
-                          ...prev,
-                          [event.eventId]: { kind: "clone", newStartsAt: e.target.value, newEndsAt: action.newEndsAt },
-                        }))
-                      }
-                    />
-                    <label htmlFor={`clone-end-${event.eventId}`}>New end</label>
-                    <input
-                      id={`clone-end-${event.eventId}`}
-                      type="datetime-local"
-                      value={action.newEndsAt}
-                      onChange={(e) =>
-                        setRowActions((prev) => ({
-                          ...prev,
-                          [event.eventId]: { kind: "clone", newStartsAt: action.newStartsAt, newEndsAt: e.target.value },
-                        }))
-                      }
-                    />
-                    <div className="page-header-actions" style={{ marginTop: "var(--space-2)" }}>
+                  <div className="row-action-panel">
+                    <div className="field-grid">
+                      <div className="field">
+                        <label htmlFor={`clone-start-${event.eventId}`}>New start</label>
+                        <input
+                          id={`clone-start-${event.eventId}`}
+                          type="datetime-local"
+                          value={action.newStartsAt}
+                          onChange={(e) =>
+                            setRowActions((prev) => ({
+                              ...prev,
+                              [event.eventId]: { kind: "clone", newStartsAt: e.target.value, newEndsAt: action.newEndsAt },
+                            }))
+                          }
+                        />
+                      </div>
+                      <div className="field">
+                        <label htmlFor={`clone-end-${event.eventId}`}>New end</label>
+                        <input
+                          id={`clone-end-${event.eventId}`}
+                          type="datetime-local"
+                          value={action.newEndsAt}
+                          onChange={(e) =>
+                            setRowActions((prev) => ({
+                              ...prev,
+                              [event.eventId]: { kind: "clone", newStartsAt: action.newStartsAt, newEndsAt: e.target.value },
+                            }))
+                          }
+                        />
+                      </div>
+                    </div>
+                    <div className="page-header-actions">
                       <button
                         type="button"
                         className="btn btn-primary"

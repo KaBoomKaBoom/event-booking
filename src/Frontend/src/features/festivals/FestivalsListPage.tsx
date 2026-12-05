@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { apiClient, ApiError } from "../../api/client";
 import type { FestivalSummary, PagedResult } from "../../api/types";
 import { EmptyState, ErrorState, Loading } from "../../components/RequestState";
+import { formatDate } from "../../utils/formatDate";
 
 // FR-10: public browse of festivals that have at least one Published child event.
 export function FestivalsListPage() {
@@ -39,6 +40,7 @@ export function FestivalsListPage() {
 
   const hasNextPage = state.status === "ready" && state.page * state.pageSize < state.totalCount;
   const hasPreviousPage = state.status === "ready" && state.page > 1;
+  const totalPages = state.status === "ready" ? Math.max(1, Math.ceil(state.totalCount / state.pageSize)) : 1;
 
   return (
     <section aria-labelledby="festivals-heading">
@@ -62,7 +64,7 @@ export function FestivalsListPage() {
                   </Link>
                   <p className="meta">
                     {festival.eventCount} event{festival.eventCount === 1 ? "" : "s"} —{" "}
-                    {new Date(festival.startsAt).toLocaleDateString()} to {new Date(festival.endsAt).toLocaleDateString()}
+                    {formatDate(festival.startsAt)} to {formatDate(festival.endsAt)}
                   </p>
                 </div>
                 <p className="price">
@@ -71,17 +73,19 @@ export function FestivalsListPage() {
               </li>
             ))}
           </ul>
-          <div className="pager">
-            <button type="button" className="btn btn-secondary" onClick={() => setPage((p) => p - 1)} disabled={!hasPreviousPage}>
-              Previous
-            </button>
-            <span>
-              Page {state.page} of {Math.max(1, Math.ceil(state.totalCount / state.pageSize))}
-            </span>
-            <button type="button" className="btn btn-secondary" onClick={() => setPage((p) => p + 1)} disabled={!hasNextPage}>
-              Next
-            </button>
-          </div>
+          {totalPages > 1 && (
+            <div className="pager">
+              <button type="button" className="btn btn-secondary" onClick={() => setPage((p) => p - 1)} disabled={!hasPreviousPage}>
+                Previous
+              </button>
+              <span>
+                Page {state.page} of {totalPages}
+              </span>
+              <button type="button" className="btn btn-secondary" onClick={() => setPage((p) => p + 1)} disabled={!hasNextPage}>
+                Next
+              </button>
+            </div>
+          )}
         </>
       )}
     </section>

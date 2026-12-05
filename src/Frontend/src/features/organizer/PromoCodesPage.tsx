@@ -4,6 +4,7 @@ import { apiClient, ApiError } from "../../api/client";
 import type { CreatePromoCodeRequest, EventDetail, PromoCodeResponse, PromoDiscountType } from "../../api/types";
 import { EmptyState, ErrorState, Loading } from "../../components/RequestState";
 import { useSession } from "../../state/session";
+import { formatDate } from "../../utils/formatDate";
 
 // FR-14: organizer promo-code authoring, scoped to one event (POST/GET /api/promo-codes already
 // recheck ownership server-side against Catalog - CLAUDE.md "service-level authorization"). The
@@ -186,7 +187,7 @@ export function PromoCodesPage() {
                     ? `${promoCode.percentageValue}% off`
                     : `${promoCode.fixedAmountValue?.toFixed(2)} ${promoCode.fixedAmountCurrency} off`}
                   {" — "}
-                  {new Date(promoCode.startsAt).toLocaleDateString()} to {new Date(promoCode.endsAt).toLocaleDateString()}
+                  {formatDate(promoCode.startsAt)} to {formatDate(promoCode.endsAt)}
                   {!promoCode.active && " (inactive)"}
                 </p>
               </div>

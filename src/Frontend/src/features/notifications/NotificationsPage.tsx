@@ -2,6 +2,23 @@ import { useEffect, useState } from "react";
 import { apiClient, ApiError } from "../../api/client";
 import type { NotificationSummary, PagedResult } from "../../api/types";
 import { EmptyState, ErrorState, Loading } from "../../components/RequestState";
+import { formatDateTime } from "../../utils/formatDate";
+
+const TICKET_CODE_PATTERN = /(TKT-[A-Z0-9]+)/g;
+
+// Presentational only: renders an embedded ticket code (e.g. "QR code TKT-ABC123") as inline `code`
+// instead of as part of the sentence. Does not know which booking this notification belongs to -
+// NotificationDelivery doesn't persist a bookingId today, so a real link is backend work (deferred).
+function NotificationBody({ body }: { body: string }) {
+  // A single capturing group makes String.split alternate plain text / matched code / plain text / ...,
+  // so odd indices are always the captured ticket codes - no need for a second, stateful regex test.
+  const parts = body.split(TICKET_CODE_PATTERN);
+  return (
+    <>
+      {parts.map((part, index) => (index % 2 === 1 ? <code key={index}>{part}</code> : <span key={index}>{part}</span>))}
+    </>
+  );
+}
 
 // In-app notification inbox (derived requirement - see docs/components/notification-reporting-service.md).
 // Opening this page auto-marks everything currently shown as read; read notifications stay in the list,
@@ -53,6 +70,7 @@ export function NotificationsPage() {
 
   const hasNextPage = state.status === "ready" && state.page * state.pageSize < state.totalCount;
   const hasPreviousPage = state.status === "ready" && state.page > 1;
+  const totalPages = state.status === "ready" ? Math.max(1, Math.ceil(state.totalCount / state.pageSize)) : 1;
 
   return (
     <section aria-labelledby="notifications-heading">
@@ -72,23 +90,27 @@ export function NotificationsPage() {
               <li key={notification.notificationId} className="data-row" style={notification.isRead ? { opacity: 0.6 } : undefined}>
                 <div>
                   <h3>{notification.subject}</h3>
-                  <p className="meta">{notification.body}</p>
+                  <p className="meta">
+                    <NotificationBody body={notification.body} />
+                  </p>
                 </div>
-                <span className="figure">{new Date(notification.deliveredAt).toLocaleString()}</span>
+                <span className="figure">{formatDateTime(notification.deliveredAt)}</span>
               </li>
             ))}
           </ul>
-          <div className="pager">
-            <button type="button" className="btn btn-secondary" onClick={() => setPage((p) => p - 1)} disabled={!hasPreviousPage}>
-              Previous
-            </button>
-            <span>
-              Page {state.page} of {Math.max(1, Math.ceil(state.totalCount / state.pageSize))}
-            </span>
-            <button type="button" className="btn btn-secondary" onClick={() => setPage((p) => p + 1)} disabled={!hasNextPage}>
-              Next
-            </button>
-          </div>
+          {totalPages > 1 && (
+            <div className="pager">
+              <button type="button" className="btn btn-secondary" onClick={() => setPage((p) => p - 1)} disabled={!hasPreviousPage}>
+                Previous
+              </button>
+              <span>
+                Page {state.page} of {totalPages}
+              </span>
+              <button type="button" className="btn btn-secondary" onClick={() => setPage((p) => p + 1)} disabled={!hasNextPage}>
+                Next
+              </button>
+            </div>
+          )}
         </>
       )}
     </section>

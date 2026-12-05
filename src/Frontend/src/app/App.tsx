@@ -1,4 +1,5 @@
-import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
+import { useState } from "react";
+import { BrowserRouter, Link, NavLink, Route, Routes } from "react-router-dom";
 import { SessionProvider } from "../state/session";
 import { LoginPage } from "../features/auth/LoginPage";
 import { RegisterPage } from "../features/auth/RegisterPage";
@@ -20,77 +21,91 @@ import { PreferencesPage } from "../features/settings/PreferencesPage";
 import { NotificationsPage } from "../features/notifications/NotificationsPage";
 import { RouteGuard } from "./RouteGuard";
 import { NavSession } from "./NavSession";
+import { WorkspaceMenu } from "./WorkspaceMenu";
+import { useUnreadNotificationCount } from "./useUnreadNotifications";
 import { NotFoundPage } from "./NotFoundPage";
 import { useSession } from "../state/session";
 
-// Role-conditional nav links. Presentation only - RouteGuard and the services remain the real
-// authorization boundary; this just avoids showing a link to a page the role can't use.
-function RoleNavLinks() {
-  const { role } = useSession();
+function navLinkClassName({ isActive }: { isActive: boolean }) {
+  return isActive ? "active" : undefined;
+}
 
+// Lives in the common nav-links list (not the session area) so it gets the same current-page/hover
+// treatment as Events/Festivals/etc, instead of a stray unscoped `a` link - and is only shown once a
+// session exists, since there is nothing to read out while logged out.
+function NotificationsNavLink() {
+  const { role } = useSession();
+  const unreadCount = useUnreadNotificationCount();
+  if (role === "loading" || role === null) return null;
   return (
-    <>
-      {role === "Organizer" && (
-        <>
-          <li>
-            <Link to="/organizer/events">My events</Link>
-          </li>
-          <li>
-            <Link to="/organizer/festivals">My festivals</Link>
-          </li>
-        </>
-      )}
-      {(role === "Organizer" || role === "Administrator") && (
-        <>
-          <li>
-            <Link to="/reports">Reports</Link>
-          </li>
-          <li>
-            <Link to="/organizer/scan">Scan tickets</Link>
-          </li>
-        </>
-      )}
-      {role === "Administrator" && (
-        <li>
-          <Link to="/admin">Admin</Link>
-        </li>
-      )}
-    </>
+    <li>
+      <NavLink to="/notifications" className={navLinkClassName} aria-label={unreadCount > 0 ? `${unreadCount} unread notifications` : "Notifications"}>
+        Notifications{unreadCount > 0 && <span className="badge-count">{unreadCount}</span>}
+      </NavLink>
+    </li>
   );
 }
 
 // Root bootstrap/router. Public routes browse/search events; auth routes register/login/refresh;
 // attendee/organizer/administrator routes are guarded client-side for UI shaping only
 // (docs/implementation/05-frontend-specification.md "Routes and workflows").
+function AppNav() {
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  return (
+    <nav className="app-nav" aria-label="Primary">
+      <Link to="/" className="brand">
+        Box Office
+      </Link>
+      <button
+        type="button"
+        className="nav-toggle"
+        aria-expanded={menuOpen}
+        aria-controls="primary-nav-links"
+        onClick={() => setMenuOpen((prev) => !prev)}
+      >
+        Menu
+      </button>
+      <ul id="primary-nav-links" className={`nav-links${menuOpen ? " open" : ""}`}>
+        <li>
+          <NavLink to="/" end className={navLinkClassName} onClick={() => setMenuOpen(false)}>
+            Events
+          </NavLink>
+        </li>
+        <li>
+          <NavLink to="/festivals" className={navLinkClassName} onClick={() => setMenuOpen(false)}>
+            Festivals
+          </NavLink>
+        </li>
+        <li>
+          <NavLink to="/bookings" className={navLinkClassName} onClick={() => setMenuOpen(false)}>
+            My bookings
+          </NavLink>
+        </li>
+        <li>
+          <NavLink to="/tickets" className={navLinkClassName} onClick={() => setMenuOpen(false)}>
+            My tickets
+          </NavLink>
+        </li>
+        <li>
+          <NavLink to="/settings" className={navLinkClassName} onClick={() => setMenuOpen(false)}>
+            Settings
+          </NavLink>
+        </li>
+        <NotificationsNavLink />
+        <WorkspaceMenu />
+      </ul>
+      <NavSession />
+    </nav>
+  );
+}
+
 export function App() {
   return (
     <SessionProvider>
       <BrowserRouter>
         <header className="app-header">
-          <nav className="app-nav" aria-label="Primary">
-            <Link to="/" className="brand">
-              Box Office
-            </Link>
-            <ul className="nav-links">
-              <li>
-                <Link to="/">Events</Link>
-              </li>
-              <li>
-                <Link to="/festivals">Festivals</Link>
-              </li>
-              <li>
-                <Link to="/bookings">My bookings</Link>
-              </li>
-              <li>
-                <Link to="/tickets">My tickets</Link>
-              </li>
-              <li>
-                <Link to="/settings">Settings</Link>
-              </li>
-              <RoleNavLinks />
-            </ul>
-            <NavSession />
-          </nav>
+          <AppNav />
         </header>
         <main>
           <Routes>

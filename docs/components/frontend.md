@@ -10,18 +10,19 @@ See [frontend implementation specification](../implementation/05-frontend-specif
 
 Vite (`react-ts` template) at `src/Frontend/`, React 19 + TypeScript, React Router 7 (`react-router-dom`). Folder structure matches the proposed layout in [05-frontend-specification.md](../implementation/05-frontend-specification.md):
 
-- `src/app/` — `App.tsx` (root bootstrap + `BrowserRouter` + route table, now a real `<header class="app-header">`/`<nav>` app shell instead of pipe-separated inline links), `RouteGuard.tsx` (client-side role gating; presentation only, never an authorization boundary — shows a loading state while the session bootstrap is in flight), `NavSession.tsx` (login/register links when signed out; a role chip + logout button when signed in).
+- `src/app/` — `App.tsx` (root bootstrap + `BrowserRouter` + route table; `AppNav` renders the app shell), `RouteGuard.tsx` (client-side role gating; presentation only, never an authorization boundary — shows a loading state while the session bootstrap is in flight), `NavSession.tsx` (login/register links when signed out; a role chip + logout button when signed in — redesigned 2026-12-05, see below), `WorkspaceMenu.tsx` (new 2026-12-05 — collapses Organizer/Administrator-only nav links into one popover), `useUnreadNotifications.ts` (new 2026-12-05 — extracted from `NavSession` so the Notifications link can live in the main nav list instead of the session area).
 - `src/features/auth/` — `LoginPage.tsx`, `RegisterPage.tsx`.
 - `src/features/events/` — `EventsListPage.tsx` (title/category/city search, Previous/Next pager, loading/empty/error states), `EventDetailPage.tsx` (per-ticket-type quantity inputs, max 6 per CLAUDE.md, reserve action).
 - `src/features/festivals/` (new 2026-12-03, FR-10) — `FestivalsListPage.tsx` at `/festivals` (public, Published-only, paged, mirrors `EventsListPage`'s pager), `FestivalDetailPage.tsx` at `/festivals/:festivalId` (public; aggregate schedule/price range plus each child event linking to the existing, unchanged `/events/:eventId` booking flow — see the scope-limitation note in the Runtime status log).
-- `src/features/bookings/` — `BookingsPage.tsx` (the signed-in user's bookings), `BookingDetailPage.tsx` (steps 3-5: countdown while `Reserved`, pay, confirmation/tickets, cancel action for `Reserved`/`Issued` — added 2026-12-03).
-- `src/features/tickets/` — `TicketsPage.tsx` (all Issued/Used tickets across the user's bookings), `TicketCard.tsx` (shared QR-fallback rendering).
-- `src/features/organizer/` (new) — `OrganizerEventsPage.tsx` (the `/organizer/events` dashboard: lists `GET /events/mine` with status badges and per-row actions — Edit/Publish on a Draft, Cancel with a reason on a Published event, Clone always), `EventFormPage.tsx` (one form for both create and edit; ticket types can only be set at creation — `UpdateEventRequest` has no `ticketTypes` field, so editing shows the existing ticket types read-only), `TicketScanPage.tsx` (manual-entry door check-in at `/organizer/scan`, Organizer/Administrator — added 2026-12-03), `PromoCodesPage.tsx` (create/list promo codes per event at `/organizer/events/:eventId/promo-codes`, linked from each `OrganizerEventsPage` row — added 2026-12-03), `OrganizerFestivalsPage.tsx` (new 2026-12-03, FR-10) at `/organizer/festivals` — create a festival, then add one of the organizer's own events to it per row via `GET /events/mine` as the picker source; a 409 on re-adding an already-attached event surfaces through the normal `ErrorState` path rather than being prevented client-side.
+- `src/features/bookings/` — `BookingsPage.tsx` (the signed-in user's bookings), `BookingDetailPage.tsx` (steps 3-5: countdown while `Reserved`, pay, confirmation/tickets, cancel action for `Reserved`/`Issued` — added 2026-12-03; redesigned 2026-12-05, see below), `BookingSteps.tsx` (new 2026-12-05 — presentational Reserve/Pay/Issued progress indicator).
+- `src/features/tickets/` — `TicketsPage.tsx` (all Issued/Used tickets across the user's bookings; redesigned 2026-12-05 to show the event title and ticket-type name per group/card instead of a truncated booking id), `TicketCard.tsx` (shared QR-fallback rendering; accepts an optional `ticketTypeName`, added 2026-12-05).
+- `src/features/organizer/` (new) — `OrganizerEventsPage.tsx` (the `/organizer/events` dashboard: lists `GET /events/mine` with status badges and per-row actions — Edit/Publish on a Draft, Cancel with a reason on a Published event always; Promo codes/Clone moved into a per-row `RowMenu` popover 2026-12-05, see below), `EventFormPage.tsx` (one form for both create and edit; ticket types can only be set at creation — `UpdateEventRequest` has no `ticketTypes` field, so editing shows the existing ticket types read-only; City/Category and Starts-at/Ends-at, and each ticket type's Price/Quantity and Sales-start/Sales-end, paired into a 2-column `.field-grid` 2026-12-05), `TicketScanPage.tsx` (manual-entry door check-in at `/organizer/scan`, Organizer/Administrator — added 2026-12-03), `PromoCodesPage.tsx` (create/list promo codes per event at `/organizer/events/:eventId/promo-codes`, reached from each `OrganizerEventsPage` row's `RowMenu` — added 2026-12-03), `OrganizerFestivalsPage.tsx` (new 2026-12-03, FR-10) at `/organizer/festivals` — create a festival, then add one of the organizer's own events to it per row via `GET /events/mine` as the picker source; a 409 on re-adding an already-attached event surfaces through the normal `ErrorState` path rather than being prevented client-side.
 - `src/features/reports/ReportsPage.tsx` — event picker sourced from `/events/mine` for Organizer or the public `/events` list for Administrator (fixed 2026-12-03 — see Runtime status log), CSV/PDF format picker, two `<a>` downloads pointing straight at `GET /api/reports/{sales,attendance}` (that endpoint already sets `Content-Disposition: attachment`, so a same-origin navigation downloads with the session cookie attached — no blob/fetch plumbing needed).
 - `src/features/admin/AdminPage.tsx` — email-substring search (client-side guards the same 2-character minimum the backend enforces, purely to avoid a round trip for an obviously-too-short query — the backend's own `400` is still the real check) plus an inline "Approve as organizer" action per unapproved result, with an optimistic local-state update on success rather than a full re-search.
 - `src/features/settings/PreferencesPage.tsx` (new 2026-12-03) — `/settings`, any authenticated role. Email is shown read-only (`UpdatePreferencesRequest` has no email fields — mandatory per CLAUDE.md); SMS/push toggles plus a phone-number input, saved via a single `PUT`.
 - `src/api/` — `types.ts` (flat decimal+currency fields matching the real backend JSON; no nested `Money` type), `client.ts` (typed fetch wrapper, unchanged transport contract).
-- `src/components/` — `RequestState.tsx`, `ReservationCountdown.tsx` — now wired to real pages; `StatusBadge.tsx` (new) maps a booking/ticket/event status string to one of four badge tones (`success`/`pending`/`danger`/`neutral`) so color carries the same meaning everywhere a status appears.
+- `src/components/` — `RequestState.tsx`, `ReservationCountdown.tsx` — now wired to real pages; `StatusBadge.tsx` (new) maps a booking/ticket/event status string to one of four badge tones (`success`/`pending`/`danger`/`neutral`) so color carries the same meaning everywhere a status appears; `RowMenu.tsx` (new 2026-12-05 — generic per-row overflow popover, reused by `OrganizerEventsPage`).
+- `src/utils/formatDate.ts` (new 2026-12-05) — the only date-formatting call sites in the app; `formatDateTime`/`formatDate` wrap a module-level `Intl.DateTimeFormat` each (`dateStyle:"medium"` with/without `timeStyle:"short"`), replacing 9 previously-inconsistent inline `toLocaleString`/`toLocaleDateString` call sites across 7 files.
 - `src/state/` — `session.tsx` (`SessionProvider`/`useSession`; bootstraps on mount via `POST /api/auth/refresh` against the Gateway directly, since there is no `GET /api/auth/session` endpoint; `role` is `"loading" | ClientRole | null` so `RouteGuard` can distinguish "still checking" from "signed out").
 - `src/validation/` — unchanged.
 - `src/accessibility/` — unchanged.
@@ -33,11 +34,16 @@ The frontend calls only `import.meta.env.VITE_GATEWAY_BASE_URL` (default `/api`)
 `src/index.css` is still the only stylesheet (no CSS framework/UI library added — plain CSS, per CLAUDE.md's "no new frameworks without approval"). Design direction: "box office, not dashboard" — the signature element is the ticket stub (perforated-divider card, `.ticket-card`), reserved for actual tickets only; events/bookings/admin-style lists read as a left-aligned schedule board (`.event-list`/`.booking-list`/`.data-list`, row dividers, no boxed cards) rather than identical SaaS cards. One accent color (`--accent`, warm amber-gold) is reserved for primary actions and "active"/pending status; a deep green (`--success`) means paid/issued/approved, red (`--danger`) means cancelled/failed and only that. Numerals — price, countdown, ticket/QR codes — always render in the existing monospace stack (`--mono`, `.num`/`code`), a deliberate nod to register receipts.
 
 Token vocabulary (`:root` in `index.css`):
-- Color: `--paper`/`--ink`/`--ink-soft` (background/text), `--stub`/`--stub-weak` (dividers, secondary surfaces — named for ticket stock), `--accent`/`--accent-bg`/`--accent-ink`, `--success`/`--success-bg`, `--danger`/`--danger-bg`, `--code-bg`. Full dark-mode override via `prefers-color-scheme` (unchanged mechanism, new palette). Back-compat aliases (`--text`, `--text-h`, `--bg`, `--border`) still resolve for any markup not yet touched.
+- Color: `--paper`/`--ink`/`--ink-soft` (background/text), `--stub`/`--stub-weak` (dividers, secondary surfaces — named for ticket stock), `--accent`/`--accent-bg`/`--accent-ink`, `--link` (new 2026-12-05 — body-text link color, separate from `--accent`; see redesign log below), `--success`/`--success-bg`, `--danger`/`--danger-bg`, `--code-bg`. Full dark-mode override via `prefers-color-scheme` (unchanged mechanism, new palette). Back-compat aliases (`--text`, `--text-h`, `--bg`, `--border`) still resolve for any markup not yet touched.
 - Spacing: `--space-1` (4px) through `--space-7` (48px); `--radius-sm` (4px, buttons/inputs/badges) and `--radius-lg` (10px, ticket stub only — the one rounded-card shape in the app).
-- Class vocabulary: `.btn`/`.btn-primary`/`.btn-secondary`/`.btn-danger`/`.btn-link` (buttons — previously nonexistent, every button rendered with raw browser defaults); `.badge`/`.badge-success`/`.badge-pending`/`.badge-danger`/`.badge-neutral` (via the new `StatusBadge` component); `.page-header`/`.page-header-actions` (title + action row, used by every list/detail page); `.field`/`.hint` (form layout); `.event-list`/`.booking-list`/`.data-list` + `.event-card`/`.data-row` (schedule-board rows); `.ticket-card`/`.ticket-stub-divider`/`.ticket-admit` (the stub card).
-- App shell: `App.tsx` now renders a real `<header class="app-header"><nav class="app-nav">` (brand + `.nav-links` + `NavSession`'s `.session-area`/`.role-chip`) instead of pipe-separated inline `<Link>`s; `<main>`/`<section>` constrain content to a 920px column, left-aligned (previously a centered, fixed-1126px "docs site" column).
-- 360px usability: still no fixed pixel widths below the container; one `@media (max-width: 480px)` rule adjusts header wrapping and `h1` size. Not Lighthouse/viewport-tool verified (deferred, see below) — checked by CSS/markup inspection only.
+- Class vocabulary: `.btn`/`.btn-primary`/`.btn-secondary`/`.btn-danger`/`.btn-link` (buttons; `.btn-primary:disabled` has its own stub-toned style since 2026-12-05, no longer relying on raw `opacity` on the bright accent); `.badge`/`.badge-success`/`.badge-pending`/`.badge-danger`/`.badge-neutral` (via the `StatusBadge` component); `.page-header`/`.page-header-actions` (title + action row, used by every list/detail page); `.field`/`.hint` (form layout — scoped to `.field` itself since 2026-12-05, not a `form` ancestor; see redesign log); `.field-grid` (new 2026-12-05 — 2-column form layout, collapses to 1 column under 640px); `.filters` (new 2026-12-05 — responsive filter-input row, `EventsListPage`); `.state-empty`/`.state-loading` (new 2026-12-05 — distinct dashed/pulsing treatment, previously identical to the plain `.state` box); `.event-list`/`.booking-list`/`.data-list` + `.event-card`/`.data-row` (schedule-board rows); `.ticket-card`/`.ticket-stub-divider`/`.ticket-admit` (the stub card); `.booking-steps` (new 2026-12-05 — Reserve/Pay/Issued progress indicator); `.workspace-menu`/`.workspace-menu-trigger`/`.workspace-menu-list` (new 2026-12-05 — popover menu, shared by `WorkspaceMenu` and `RowMenu`); `.row-action-panel` (new 2026-12-05 — bordered panel for `OrganizerEventsPage`'s Clone/Cancel inline forms).
+- Content width: `--container-max` (new 2026-12-05, follow-up fix) — `#root`/`.app-nav`/`section` all
+  share this one token, raised from a hardcoded `920px` to `1320px` after user feedback that the page
+  read as not filling the screen (large, unintentional-looking side gaps at common 1440px+ desktop
+  widths). Still centers and caps line length on very wide monitors; not a full-bleed/edge-to-edge
+  layout.
+- App shell: `App.tsx`'s `AppNav` renders `<header class="app-header"><nav class="app-nav">` — brand, a `.nav-links` list (Events/Festivals/My bookings/My tickets/Settings/Notifications, all `NavLink`s with `aria-current`-driven `.active` styling, added 2026-12-05) plus one `WorkspaceMenu` popover for Organizer/Administrator-only links, then `NavSession`'s `.session-area`/`.role-chip`. Below 640px a `.nav-toggle` button collapses `.nav-links` into a closed-by-default panel instead of wrapping to extra rows (added 2026-12-05 — redesign report finding #2).
+- 360px usability: still no fixed pixel widths below the container; `@media (max-width: 480px)` adjusts `h1` size, `@media (max-width: 640px)` handles the nav collapse and `.field-grid`/`.filters` single-column fallback. Not Lighthouse/viewport-tool verified (deferred, see below) — checked by CSS/markup inspection only.
 
 ## Entity definitions (TypeScript API models)
 
@@ -107,8 +113,10 @@ Real calls made by this slice, all through the Gateway (`VITE_GATEWAY_BASE_URL`,
 - `ReservationCountdown` — ticks every second off `Date.parse(expiresAt) - Date.now()`, calls `onExpired` once at zero; wired into `BookingDetailPage` to re-fetch booking state on expiry.
 - `TicketCard` — renders a real scannable QR code (via `react-qr-code` — user-approved dependency addition, see Build and deploy configuration below) from a ticket's `qrCode`, plus the monospace fallback text alongside it for screen readers, a failed scan, or a support call. Both the accessible-fallback and scannable-image requirements (FR/NFR per 05-frontend-specification.md) are now met.
 - `RequestState` components — used by every page for loading/empty/error/success states.
-- `NotificationsPage` (added 2026-12-05) — the in-app notification inbox; paginated list (`PagedResult<NotificationSummary>`), read notifications stay listed, dimmed, as history; opening the page auto-marks everything currently shown as read.
-- `NavSession`'s unread badge (added 2026-12-05) — polls `GET /notifications/mine/unread-count` every 30s while logged in; a failed poll is swallowed (badge is a convenience, never blocks the rest of the nav).
+- `NotificationsPage` (added 2026-12-05) — the in-app notification inbox; paginated list (`PagedResult<NotificationSummary>`), read notifications stay listed, dimmed, as history; opening the page auto-marks everything currently shown as read. Body text runs through a presentational-only `NotificationBody` that wraps any `TKT-...` ticket code as inline `code` (redesign report finding #9's non-backend half); it does not and cannot link to the booking — `NotificationDelivery` has no persisted `bookingId` (see Notification & Reporting's own component doc), so that part of finding #9 stays deferred backend work.
+- `useUnreadNotificationCount` (new 2026-12-05, extracted from `NavSession`) — polls `GET /notifications/mine/unread-count` every 30s while logged in; a failed poll is swallowed (badge is a convenience, never blocks the rest of the nav). Now feeds the Notifications nav-link badge directly rather than `NavSession`'s own session-area link.
+- `WorkspaceMenu`/`RowMenu` (new 2026-12-05) — the same click-outside/Escape-to-close popover pattern, parameterized once for nav links (role-gated) and once for arbitrary per-row actions (`OrganizerEventsPage`'s Promo codes/Clone).
+- `BookingSteps` (new 2026-12-05) — pure presentation, maps `BookingDetail.status` to a position in Reserve/Pay/Issued; renders nothing for `Expired`/`Cancelled`/`Refunded` (those already get their own `ErrorState`).
 
 Not implemented (explicit scope decision, not a gap): the admin dashboard (Slice G, next), SMS/push preference UI, promo-code entry UI (the `/bookings` request contract supports `promoCode` but no page collects one yet), Lighthouse/accessibility measurement (deferred per [12-testing-and-quality.md](../implementation/12-testing-and-quality.md)), seat-map UI for `NumberedSeats` admission mode (the dropdown exists on `EventFormPage`; optional seating itself is explicitly deferred per the roadmap).
 
@@ -123,6 +131,62 @@ Not implemented (explicit scope decision, not a gap): the admin dashboard (Slice
 
 ## Runtime status and update log
 
+- 2026-12-05 — Follow-up fix after the redesign below: user feedback that the page "doesn't fill all the
+  screen" (centered with large vertical strips of empty margin at common desktop widths). The content
+  column width was hardcoded to `920px` in three places (`#root`, `.app-nav`, `section`); replaced with
+  one shared `--container-max` token raised to `1320px`. Verified: `tsc`/`vite build` clean,
+  `docker compose build frontend` + `up -d` reached `healthy`, confirmed `1320px` present in the served
+  built CSS via the live Compose stack.
+- 2026-12-05 — Complete frontend redesign per `docs/redesign/redesign-report.md` (a UI audit, not
+  approved decisions — see that file's own framing), covering all four of its suggested phases in one
+  pass:
+  - **Phase 1 (tokens/shared primitives, findings #1/#8/#13/#14/#16):** the form CSS (`label`/`input`/
+    `select`/`textarea`/`.hint`) was scoped to `form X`, but almost nothing in the app wraps its controls
+    in a literal `<form>` (filters, quantity/promo/payment-method/cancel-reason fields, report/festival
+    pickers, clone dialogs) — every one of those is already wrapped in `.field`, so the selectors moved
+    to `.field X` instead (one exception, `EventDetailPage`'s ticket-quantity input, got a `.field`
+    wrapper added rather than a new selector). Added a separate `--link` token (darker amber, ~4.5:1 on
+    `--paper`) for body-text links, leaving `--accent` for button/badge backgrounds unchanged (finding
+    #16 — the old shared value was ~3.1:1, below WCAG AA for normal text). `.btn-primary:disabled` now
+    uses a dedicated stub-toned style instead of flat `opacity: 0.55` on the bright accent (finding #14).
+    `.state-empty`/`.state-loading` got distinct dashed/pulsing treatment (previously identical to the
+    plain `.state` box). `EventsListPage`/`FestivalsListPage`/`NotificationsPage`'s pagers now only
+    render when there's more than one page (finding #13). Added `src/utils/formatDate.ts`
+    (`formatDateTime`/`formatDate`, fixed `Intl.DateTimeFormat` options) and replaced all 9 previously
+    inconsistent inline `toLocaleString`/`toLocaleDateString` call sites across 7 files (finding #8).
+  - **Phase 2 (app shell, finding #2):** collapsed the Organizer/Administrator-only nav links (up to 9
+    total links, wrapping to two rows on desktop) into one `WorkspaceMenu` popover, added a `.nav-toggle`
+    mobile collapse below 640px, switched every nav link to `NavLink` for `aria-current`/`.active`
+    styling, and moved the Notifications link out of the session area into the main nav list so it gets
+    the same treatment as every other item instead of an unscoped `a` color.
+  - **Phase 3 (attendee journey, findings #3/#5/#9):** `TicketsPage` now shows each group's event title
+    (`BookingSummary.eventTitle`, already fetched but previously discarded) and each ticket's type name
+    (a new client-side fetch of the already-public `GET /events/{id}`, no backend change) instead of
+    `Booking f7ff66e3`; `BookingDetailPage` does the same for its header and ticket cards, adds a
+    `BookingSteps` Reserve/Pay/Issued indicator, and — a real gap found during this pass, not just a
+    style issue — gained the `status === "Paid"` rendering branch it was missing entirely (a `Paid`
+    booking previously rendered an empty body); `NotificationsPage` wraps embedded `TKT-...` codes as
+    inline `code` (the non-backend half of finding #9 — linking to the booking itself needs a backend
+    `bookingId` column that doesn't exist yet, left deferred). Also added the confirmed client-side
+    past-event filter to `EventsListPage` (**derived/proposed decision**, confirmed with the user rather
+    than silently resolved: hides events whose `endsAt` has passed; pagination counts still reflect the
+    server's unfiltered result set, a known limitation of a presentation-only filter).
+  - **Phase 4 (organizer/admin, findings #7/#10):** `EventFormPage`'s City/Category, Starts-at/Ends-at,
+    and each ticket type's Price/Quantity and Sales-start/Sales-end now sit in a 2-column `.field-grid`
+    instead of one long single-column stack. `OrganizerEventsPage`'s up-to-4-mixed-style row actions
+    collapsed to the primary state action (Edit/Publish or Cancel) plus one `RowMenu` popover for Promo
+    codes/Clone; the Clone/Cancel inline expansions now render inside a bordered `.row-action-panel`
+    instead of a bare unstyled `.field` stack.
+  - **Explicitly out of scope** (left for the report's own "Separate" list, need backend/API work):
+    admin approval queue, on-screen report summaries, event imagery, and linking a notification to its
+    booking.
+  - Verified: `npx tsc --noEmit` and `npm run build` both clean; `docker compose build frontend` +
+    `up -d frontend` reached `healthy`; confirmed the rebuilt image serves the new CSS classes/tokens via
+    the live Compose stack. **Not verified:** no browser-automation tool was available this session, so
+    the redesign was not visually re-inspected against the report's own screenshots in an actual
+    rendered browser (light/dark, 1280px/375px) — the same caveat as several earlier entries in this
+    log. A real visual/responsive walkthrough against `docs/redesign/screenshots/` is still owed before
+    this can be called fully done.
 - 2026-12-05 — Added the in-app notification inbox (derived requirement, not in the source spec):
   `NotificationsPage` at `/notifications`, and an unread-count badge in `NavSession` polled every 30s.
   Live-verified against the running Compose stack: a fresh registration's welcome notification shows up
