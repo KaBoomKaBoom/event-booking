@@ -20,4 +20,6 @@ public interface INotificationEventSubscriber
     Task HandlePaymentFailedAsync(PaymentFailedPayload payload, Guid messageId, Guid correlationId, CancellationToken cancellationToken) => Task.CompletedTask;
 
     Task HandleRefundCompletedAsync(RefundCompletedPayload payload, Guid messageId, Guid correlationId, CancellationToken cancellationToken) => Task.CompletedTask;
+
+    Task HandleTicketScannedAsync(TicketScannedPayload payload, Guid messageId, Guid correlationId, CancellationToken cancellationToken) => Task.CompletedTask;
 }

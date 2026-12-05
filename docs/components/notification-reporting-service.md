@@ -23,13 +23,18 @@ See [Notification & Reporting implementation specification](../implementation/10
 
 `RabbitMqNotificationConsumer` is the platform's only RabbitMQ consumer (CLAUDE.md). For each delivered message it deserializes the envelope, dispatches by `MessageType` into the concrete payload record, and calls `NotificationMessageProcessor.ProcessAsync`, which: (1) checks `IProcessedMessageStore.IsProcessedAsync` — a duplicate returns immediately and is acked without reprocessing (CLAUDE.md "duplicate delivery must be harmless"); (2) fans the payload out to every `INotificationEventSubscriber` via `NotificationEventPublisher` (Observer), isolating each subscriber's exception so one failing channel/projection never blocks the others; (3) marks the message processed and calls `IUnitOfWork.SaveChangesAsync` once, committing every subscriber's EF-tracked side effect and the dedup row together. The broker message is acked only after that commit succeeds; an exception anywhere nacks without requeue. `RabbitMqTopology.DeclareAsync` configures the main queue's `x-dead-letter-exchange`, so a nacked-without-requeue message lands in `platform.notifications.v1.dlq` rather than being dropped — replay is manual via the RabbitMQ management UI/`rabbitmqadmin`.
 
-### `EventCancelled` fan-out (documented gap)
+### `EventCancelled` fan-out to attendees (still a documented gap) and the new Booking cascade
 
-`EventCancelledPayload` carries no list of affected ticket holders, and Booking exposes no "attendees for event" internal endpoint in this slice. `NotificationSendingSubscriber.HandleEventCancelledAsync` is left at its Observer default no-op; only `AuditSubscriber` logs the message. Fanning this out to every attendee needs a new Booking endpoint, out of scope for this slice.
+`EventCancelledPayload` still carries no list of affected ticket holders, so `NotificationSendingSubscriber.HandleEventCancelledAsync` remains an Observer default no-op for per-attendee *email* fan-out — only `AuditSubscriber` logs the message for that purpose.
 
-### Sales/attendance projection gaps (documented, both flagged by the spec itself)
+Added 2026-12-05 (docs/full-functional-test.md defect #2 fix): a new `BookingCascadeSubscriber` also handles `EventCancelled` and calls `IBookingLookupClient.CancelBookingsForEventAsync` → Booking's new `POST /api/internal/events/{eventId}/cancel-bookings`, so every still-active booking for the cancelled event is actually cancelled and refunded, not just logged. This is a business-state-changing REST call made from a notification subscriber, not a notification send — deliberately isolated in its own subscriber so a failure here (e.g. Booking unreachable) never blocks `NotificationSendingSubscriber`'s or `ReportingSubscriber`'s handling of the same message (`NotificationEventPublisher`'s per-subscriber failure isolation).
 
-`SalesProjection` tracks `TicketsSold` only — no revenue amount — because `TicketIssuedPayload` carries no price, and 10-notification-reporting-service.md itself flags "the definition of revenue is an open decision." `AttendanceProjection.TicketsScanned` stays `0` in this slice: Booking does not publish a scan notification message, and computing it would need a live REST pull to Booking that is not built yet. Both projections are updated incrementally from `TicketIssued` only, by `ReportingSubscriber`.
+### Sales/attendance projection gaps
+
+`SalesProjection`/`AttendanceProjection` are both updated incrementally from `TicketIssued`, by `ReportingSubscriber`. Two gaps fixed 2026-12-05 (docs/full-functional-test.md minor issue #1 and defect #4):
+- **Revenue and ticket-type names**: resolved at report-*build* time from Catalog (`GetSalesReportHandler` now maps `SalesProjection.TicketTypeId` against the event's `TicketTypes` already returned by `ICatalogEventClient.GetEventAsync`) rather than stored on the projection — no payload or schema change needed.
+- **Sales count no longer double-counts a cancelled/refunded booking as sold**: `BookingCancelledPayload` now carries `Items: TicketLineItem[]`; `ReportingSubscriber.HandleBookingCancelledAsync` decrements `SalesProjection.TicketsSold` per line, but only when `RefundRequired` is true (an Issued booking becoming Cancelled) — a bare `Reserved -> Cancelled` transition never incremented the count in the first place, so it must not decrement it either.
+- **`TicketsScanned` now increments**: Booking publishes a new `TicketScanned` message on a successful scan (see `docs/implementation/04-shared-contracts-and-messaging.md`); `ReportingSubscriber.HandleTicketScannedAsync` calls the new `AttendanceProjection.ApplyTicketScanned`.
 
 ## Entity definitions
 
@@ -39,7 +44,7 @@ See [Notification & Reporting implementation specification](../implementation/10
 | `NotificationDelivery` | `notification_deliveries` | `Id`, `SourceMessageId`, `RecipientUserId`, `Channel`, `Status` (`Sent`/`Failed`), `FailureReason?`, `DeliveredAt` |
 | `ProcessedNotificationMessage` | `processed_notification_messages` | `MessageId` (PK), `MessageType`, `ProcessedAt` |
 | `SalesProjection` | `sales_projections` | `(EventId, TicketTypeId)` (PK), `TicketsSold`, `LastUpdatedAt` |
-| `AttendanceProjection` | `attendance_projections` | `(EventId, TicketTypeId)` (PK), `TicketsIssued`, `TicketsScanned` (always 0), `LastUpdatedAt` |
+| `AttendanceProjection` | `attendance_projections` | `(EventId, TicketTypeId)` (PK), `TicketsIssued`, `TicketsScanned`, `LastUpdatedAt` |
 
 `ReminderClaims` (named in the spec for the 24-hour reminder scheduler) is **not implemented** in this slice — see Known gaps.
 
@@ -48,7 +53,7 @@ See [Notification & Reporting implementation specification](../implementation/10
 | Method/path | Auth | Request | Success | Error cases |
 |---|---|---|---|---|
 | `GET /api/notifications/preferences` | Any authenticated user | — | `200 { userId, emailAddress, phoneNumber?, emailEnabled, smsEnabled, pushEnabled }` | — |
-| `PUT /api/notifications/preferences` | Any authenticated user | `{ smsEnabled, pushEnabled, phoneNumber? }` | `200` updated preferences | — |
+| `PUT /api/notifications/preferences` | Any authenticated user | `{ smsEnabled, pushEnabled, phoneNumber? }` | `200` updated preferences | `400` `smsEnabled: true` with no phone number on file or in the request (fixed 2026-12-05, docs/full-functional-test.md minor issue #2 — previously silently saved) |
 | `GET /api/reports/sales?eventId=&format=csv\|pdf` | `Organizer` (own events only) or `Administrator` role | — | `200` file download (`text/csv` or `application/pdf`) | `400` unsupported format; `403` Organizer does not own the event; `404` event not found |
 | `GET /api/reports/attendance?eventId=&format=csv\|pdf` | `Organizer` (own events only) or `Administrator` role | — | `200` file download | `400` unsupported format; `403` Organizer does not own the event; `404` event not found |
 | `GET /health` | none | — | liveness only | — |
@@ -59,7 +64,7 @@ Report endpoints check the `Organizer`/`Administrator` role via the forwarded id
 ## Important services and collaborators
 
 - **Factory Method** — `NotificationCreator` (abstract) / `EmailNotificationCreator`, `SmsNotificationCreator`, `PushNotificationCreator`: each shapes a channel-neutral `NotificationContent` into its own `NotificationProduct` (`EmailNotificationProduct`/`SmsNotificationProduct`/`PushNotificationProduct`). Callers (`NotificationSendingSubscriber`) depend only on the abstract `NotificationCreator`.
-- **Observer** — `NotificationEventPublisher` fans each consumed message out to `NotificationSendingSubscriber` (sends simulated notifications via the Factory Method products), `ReportingSubscriber` (updates the sales/attendance projections), and `AuditSubscriber` (structured log per message) — each subscriber's exception is caught and logged independently so one failure never blocks the others.
+- **Observer** — `NotificationEventPublisher` fans each consumed message out to `NotificationSendingSubscriber` (sends simulated notifications via the Factory Method products), `ReportingSubscriber` (updates the sales/attendance projections), `AuditSubscriber` (structured log per message), and `BookingCascadeSubscriber` (added 2026-12-05 — cascades `EventCancelled` into Booking, see above) — each subscriber's exception is caught and logged independently so one failure never blocks the others.
 - **Template Method** — `ReportExporter.Export()` fixes the `LoadData`/`Transform` steps (identity hooks here — rows arrive already queried); `CsvReportExporter` and `PdfReportExporter` each override only `Format`/`Write`. The PDF exporter hand-builds a minimal valid single-page PDF (no new NuGet dependency, per CLAUDE.md "do not introduce ... frameworks ... without approval"); reports over ~45 rows are truncated with a notice line rather than paginated — documented limitation.
 - **`SimulatedNotificationSender`** — logs what would have been sent and always succeeds (CLAUDE.md "providers remain simulated").
 - **`RabbitMqNotificationConsumer`** — the platform's sole consumer; see "Consumption and dedup" above.
@@ -70,7 +75,7 @@ Report endpoints check the `Organizer`/`Administrator` role via the forwarded id
 |---|---|---|
 | `ConnectionStrings:NotificationDb` | Npgsql connection string | injected by Compose |
 | `RabbitMq:HostName`/`UserName`/`Password`/`QueueName` | Consumer connection | injected by Compose; queue `platform.notifications.v1` |
-| `ServiceCredentials:Inbound` | Shared secret this service would require from callers (unused — no internal endpoints exposed) | injected by Compose |
+| `ServiceCredentials:Inbound` | Shared secret this service would require from callers (unused — this service exposes no internal endpoints of its own) | injected by Compose |
 | `ServiceCredentials:CatalogBaseUrl`/`BookingBaseUrl` | Internal REST destinations used | `http://catalog-identity-api:8080` / `http://booking-api:8080` (Compose) |
 | `ServiceCredentials:PaymentBaseUrl` | Reserved for future Payment REST calls (receipts) | present in scaffold, unused this slice |
 
@@ -81,8 +86,8 @@ Implements, in this slice: the sole-consumer RabbitMQ architecture with processe
 ## Known gaps / deferred verification
 
 - **24-hour reminder scheduler and `ReminderClaims`** are not implemented. The spec's "required" notification list (booking confirmation, payment success, ticket issue, cancellation, refund, 24h reminder) only partially maps onto the actual fixed RabbitMQ message set (`UserRegistered`/`EventCancelled`/`TicketIssued`/`BookingCancelled`/`PaymentFailed`/`RefundCompleted`); a reminder needs a time-based scheduler independent of message consumption, deferred.
-- **`EventCancelled` attendee fan-out** is not implemented — see "documented gap" above.
-- **Revenue amounts and ticket-scan counts** are not tracked — see "Sales/attendance projection gaps" above; both are pre-flagged open questions in the source spec, not silent omissions.
+- **`EventCancelled` per-attendee email fan-out** is still not implemented (the business-state cascade into Booking is, as of 2026-12-05 — see above); `EventCancelledPayload` still carries no list of affected ticket holders for `NotificationSendingSubscriber` to email.
+- ~~Revenue amounts and ticket-scan counts are not tracked~~ — fixed 2026-12-05, see "Sales/attendance projection gaps" above.
 - ~~No RabbitMQ dead-letter exchange~~ — fixed 2026-12-03: a message that fails processing is nacked without requeue and now lands in `platform.notifications.v1.dlq` via the queue's `x-dead-letter-exchange` argument (`RabbitMqTopology.DeclareAsync`), rather than being dropped. Replay is manual, not automated.
 - ~~Report ownership check is role-only, not per-event organizer ownership~~ — fixed 2026-12-03: `GetSalesReportHandler`/`GetAttendanceReportHandler` now compare the forwarded caller id (`GetSalesReportQuery.CallerId`/`GetAttendanceReportQuery.CallerId`, sourced from `ReportsController`'s `ClaimTypes.NameIdentifier`) against `CatalogEventDto.OwnerId` and return `403` on mismatch; Administrator bypasses the check.
 - ~~Reports for a Cancelled event 404~~ — fixed 2026-12-03: Catalog's `InternalController.GetEventAsync` now passes `CallerRole: UserRole.Administrator` to `GetEventDetailHandler`, since the protected internal endpoint is only ever reached by a trusted internal service, not an end user — the anonymous/Published-only visibility rule no longer applies to this call. Reports for Draft/Cancelled events now resolve correctly (subject to the ownership check above).

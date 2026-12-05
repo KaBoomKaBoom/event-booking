@@ -25,7 +25,8 @@ public sealed class CatalogUserClient(HttpClient httpClient) : ICatalogUserClien
 
 public sealed class CatalogEventClient(HttpClient httpClient) : ICatalogEventClient
 {
-    private sealed record EventResponse(Guid EventId, Guid OwnerId, string Title);
+    private sealed record TicketTypeResponse(Guid TicketTypeId, string Name, decimal Price, string Currency);
+    private sealed record EventResponse(Guid EventId, Guid OwnerId, string Title, List<TicketTypeResponse>? TicketTypes);
 
     public async Task<CatalogEventDto?> GetEventAsync(Guid eventId, CancellationToken cancellationToken)
     {
@@ -39,6 +40,10 @@ public sealed class CatalogEventClient(HttpClient httpClient) : ICatalogEventCli
         var body = await response.Content.ReadFromJsonAsync<EventResponse>(cancellationToken)
             ?? throw new InvalidOperationException("Catalog event response was empty.");
 
-        return new CatalogEventDto(body.EventId, body.OwnerId, body.Title);
+        var ticketTypes = (body.TicketTypes ?? [])
+            .Select(t => new CatalogTicketTypeDto(t.TicketTypeId, t.Name, t.Price, t.Currency))
+            .ToList();
+
+        return new CatalogEventDto(body.EventId, body.OwnerId, body.Title, ticketTypes);
     }
 }

@@ -1,11 +1,6 @@
 namespace EventBooking.NotificationReporting.Domain.Reporting;
 
-/// <summary>
-/// Issued/scanned counts per (event, ticket type). <see cref="TicketsScanned"/> stays 0 in this slice:
-/// Booking does not publish a scan notification message (not in CLAUDE.md's fixed Booking message list),
-/// and computing it would need a live REST pull to Booking that is not built yet — a documented gap, not
-/// a silent omission.
-/// </summary>
+/// <summary>Issued/scanned counts per (event, ticket type), driven by TicketIssued/TicketScanned.</summary>
 public sealed class AttendanceProjection
 {
     public Guid EventId { get; private init; }
@@ -26,6 +21,12 @@ public sealed class AttendanceProjection
     public void ApplyTicketIssued(DateTimeOffset now)
     {
         TicketsIssued++;
+        LastUpdatedAt = now;
+    }
+
+    public void ApplyTicketScanned(DateTimeOffset now)
+    {
+        TicketsScanned++;
         LastUpdatedAt = now;
     }
 }

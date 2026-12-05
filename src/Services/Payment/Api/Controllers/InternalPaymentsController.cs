@@ -12,8 +12,16 @@ namespace EventBooking.Payment.Api.Controllers;
 [ApiController]
 [Route("api/internal/payments")]
 public sealed class InternalPaymentsController(
-    GetQuoteHandler quoteHandler, CreatePaymentHandler paymentHandler, RefundPaymentHandler refundHandler) : ControllerBase
+    GetQuoteHandler quoteHandler, CreatePaymentHandler paymentHandler, RefundPaymentHandler refundHandler,
+    ValidatePromoCodeHandler validatePromoCodeHandler) : ControllerBase
 {
+    [HttpPost("promo-codes/validate")]
+    public async Task<ActionResult<ValidatePromoCodeResponse>> ValidatePromoCodeAsync([FromBody] ValidatePromoCodeRequest request, CancellationToken cancellationToken)
+    {
+        var valid = await validatePromoCodeHandler.HandleAsync(new ValidatePromoCodeCommand(request.Code, request.EventId), cancellationToken);
+        return Ok(new ValidatePromoCodeResponse(valid));
+    }
+
     [HttpPost("quote")]
     public async Task<ActionResult<QuoteResponse>> QuoteAsync([FromBody] QuoteRequest request, CancellationToken cancellationToken)
     {

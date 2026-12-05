@@ -6,11 +6,18 @@ public abstract class CatalogApplicationException(string message) : Exception(me
 /// <summary>Maps to 401: missing/invalid credentials or session. Deliberately generic to avoid user enumeration.</summary>
 public sealed class AuthenticationFailedException(string message = "Invalid email or password.") : CatalogApplicationException(message);
 
-/// <summary>Maps to 401: account locked out after repeated failed login attempts (FR-01).</summary>
-public sealed class AccountLockedOutException(DateTimeOffset until)
-    : CatalogApplicationException($"Account is locked until {until:O} after repeated failed login attempts.")
+/// <summary>Maps to 401: account locked out after repeated failed login attempts (FR-01). The message is
+/// human-readable (minutes remaining), not a raw ISO timestamp (docs/full-functional-test.md minor issue #3).</summary>
+public sealed class AccountLockedOutException(DateTimeOffset until, DateTimeOffset now)
+    : CatalogApplicationException(BuildMessage(until, now))
 {
     public DateTimeOffset LockedUntil { get; } = until;
+
+    private static string BuildMessage(DateTimeOffset until, DateTimeOffset now)
+    {
+        var minutesRemaining = Math.Max(1, (int)Math.Ceiling((until - now).TotalMinutes));
+        return $"Account is locked due to repeated failed login attempts. Try again in {minutesRemaining} minute(s).";
+    }
 }
 
 /// <summary>Maps to 403: caller does not own, or is not authorized to act on, the target resource.</summary>

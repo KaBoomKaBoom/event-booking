@@ -20,7 +20,7 @@ public sealed record ScanTicketCommand(string QrCode, Guid CorrelationId);
 
 public sealed record ScanTicketResult(Guid TicketId, Guid BookingId, string Status);
 
-public sealed record BookingSummaryDto(Guid BookingId, Guid EventId, string Status, decimal? Total, string? Currency, DateTimeOffset ExpiresAt);
+public sealed record BookingSummaryDto(Guid BookingId, Guid EventId, string? EventTitle, string Status, decimal? Total, string? Currency, DateTimeOffset ExpiresAt);
 
 public sealed record TicketDto(Guid TicketId, Guid TicketTypeId, string QrCode, string Status);
 

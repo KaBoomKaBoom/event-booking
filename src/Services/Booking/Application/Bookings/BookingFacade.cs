@@ -80,6 +80,12 @@ public sealed class BookingFacade(
         var buckets = await GetOrSeedBucketsAsync(command.EventId, command.Items, catalogTicketTypes, cancellationToken);
         var existingCount = await bookingRepository.CountActiveTicketsForUserAsync(command.UserId, command.EventId, cancellationToken);
 
+        // Defect fix (docs/full-functional-test.md #3): confirm a supplied promo code with Payment up
+        // front, so a nonexistent or exhausted code is rejected here instead of producing a Reserved
+        // booking that can never be paid.
+        var promoCodeIsValid = string.IsNullOrEmpty(command.PromoCode)
+            || await paymentClient.ValidatePromoCodeAsync(command.PromoCode, command.EventId, cancellationToken);
+
         var context = new ReservationContext(
             EventIsPublished: @event.IsPublished,
             UserIsActive: user.Status == "Active",
@@ -88,7 +94,9 @@ public sealed class BookingFacade(
             MaxTicketsPerUser: reservationConfig.MaxTicketsPerUserPerEvent,
             AvailableQuantityByTicketType: buckets.ToDictionary(b => b.Key, b => b.Value.AvailableQuantity),
             RequestedQuantityByTicketType: command.Items.ToDictionary(i => i.TicketTypeId, i => i.Quantity),
-            PromoCode: command.PromoCode);
+            PromoCode: command.PromoCode,
+            PromoCodeIsValid: promoCodeIsValid,
+            TicketTypeNamesById: catalogTicketTypes.ToDictionary(t => t.Key, t => t.Value.Name));
 
         var chain = BuildReservationChain();
         var failure = chain.Handle(context);
@@ -172,6 +180,20 @@ public sealed class BookingFacade(
             throw new ConflictException("The reservation has expired.");
         }
 
+        // Defect fix (docs/full-functional-test.md #1): the event may have been cancelled by its
+        // organizer after this booking was reserved. Re-check with Catalog before ever calling Payment,
+        // rather than trusting the booking's own stored state - it has no way to know the event changed.
+        var @event = await catalogEventClient.GetEventAsync(booking.EventId, cancellationToken);
+        if (@event is null || !@event.IsPublished)
+        {
+            var cancelledBuckets = await GetBucketsForBookingAsync(booking, cancellationToken);
+            var releaseInvoker = new BookingCommandInvoker();
+            var releaseCommand = new ReleaseInventoryCommand(booking, null, "event_cancelled", cancelledBuckets, outboxWriter, clock, command.CorrelationId);
+            await releaseInvoker.RunAsync(releaseCommand, cancellationToken);
+            await SaveChangesTranslatingConcurrencyAsync(cancellationToken);
+            throw new ConflictException("This event has been cancelled; payment cannot proceed.");
+        }
+
         var invoker = new BookingCommandInvoker();
         var quoteCommand = new QuoteCommand(booking, paymentClient, isEarlyBird: false, promoCode: booking.PromoCode);
         await invoker.RunAsync(quoteCommand, cancellationToken);
@@ -215,6 +237,36 @@ public sealed class BookingFacade(
             throw new ConflictException($"Booking is '{booking.Status}' and cannot be cancelled.");
         }
 
+        await CancelAndRefundAsync(booking, command.Reason, policyOverride: null, command.CorrelationId, cancellationToken);
+        await SaveChangesTranslatingConcurrencyAsync(cancellationToken);
+
+        return new CancelBookingResult(booking.Id, booking.Status.ToString());
+    }
+
+    /// <summary>
+    /// Defect fix (docs/full-functional-test.md #2): cascades an organizer's event cancellation into
+    /// every still-active booking for that event - releasing/refunding inventory and voiding tickets
+    /// the same way a self-service cancellation already does (<see cref="BookingOrder.Cancel"/> already
+    /// cascades to <see cref="Ticket.Cancel"/>, which is what makes a separate scan-time check
+    /// unnecessary: <see cref="Ticket.Scan"/> already rejects anything that isn't Issued). Called by
+    /// Notification &amp; Reporting's internal REST call on the Catalog-originated EventCancelled message
+    /// - Catalog itself never calls Booking directly.
+    /// </summary>
+    public async Task CancelAllForEventAsync(Guid eventId, string reason, Guid correlationId, CancellationToken cancellationToken)
+    {
+        var bookings = await bookingRepository.GetActiveByEventIdAsync(eventId, cancellationToken);
+        foreach (var booking in bookings)
+        {
+            // Organizer-cancelled, not the customer's choice - always a full refund, unlike the
+            // time-based policy ResolveRefundPolicyAsync applies to a self-service cancellation.
+            await CancelAndRefundAsync(booking, reason, policyOverride: "Full", correlationId, cancellationToken);
+        }
+
+        await SaveChangesTranslatingConcurrencyAsync(cancellationToken);
+    }
+
+    private async Task CancelAndRefundAsync(BookingOrder booking, string reason, string? policyOverride, Guid correlationId, CancellationToken cancellationToken)
+    {
         var buckets = await GetBucketsForBookingAsync(booking, cancellationToken);
         var wasIssued = booking.Status == BookingStatus.Issued;
         var paymentId = booking.PaymentId;
@@ -236,23 +288,25 @@ public sealed class BookingFacade(
 
         booking.Cancel();
 
+        var lineItems = booking.Items.Select(i => new TicketLineItem(i.TicketTypeId, i.Quantity)).ToList();
+
         outboxWriter.Enqueue(
             NotificationMessageTypes.BookingCancelled,
             1,
-            new BookingCancelledPayload(booking.Id, booking.EventId, command.Reason, RefundRequired: wasIssued),
-            command.CorrelationId,
+            new BookingCancelledPayload(booking.Id, booking.EventId, reason, RefundRequired: wasIssued, lineItems),
+            correlationId,
             idempotencyKey: $"booking-cancelled:{booking.Id}");
 
         if (wasIssued && paymentId is not null)
         {
-            var policy = await ResolveRefundPolicyAsync(booking.EventId, cancellationToken);
+            var policy = policyOverride ?? await ResolveRefundPolicyAsync(booking.EventId, cancellationToken);
             var refund = await paymentClient.RefundAsync(paymentId.Value, policy, $"refund:{booking.Id}", cancellationToken);
 
             outboxWriter.Enqueue(
                 NotificationMessageTypes.RefundCompleted,
                 1,
                 new RefundCompletedPayload(booking.Id, paymentId.Value, refund.Amount, refund.Currency, clock.UtcNow),
-                command.CorrelationId,
+                correlationId,
                 idempotencyKey: $"refund-completed:{refund.RefundId}");
 
             if (refund.Success)
@@ -260,10 +314,6 @@ public sealed class BookingFacade(
                 booking.MarkRefunded();
             }
         }
-
-        await SaveChangesTranslatingConcurrencyAsync(cancellationToken);
-
-        return new CancelBookingResult(booking.Id, booking.Status.ToString());
     }
 
     public async Task<ScanTicketResult> ScanTicketAsync(ScanTicketCommand command, CancellationToken cancellationToken)
@@ -272,6 +322,14 @@ public sealed class BookingFacade(
             ?? throw new ResourceNotFoundException("Ticket not found.");
 
         var ticket = booking.ScanTicket(command.QrCode, clock.UtcNow);
+
+        outboxWriter.Enqueue(
+            NotificationMessageTypes.TicketScanned,
+            1,
+            new TicketScannedPayload(booking.Id, booking.EventId, ticket.Id, ticket.TicketTypeId, clock.UtcNow),
+            command.CorrelationId,
+            idempotencyKey: $"ticket-scanned:{ticket.Id}");
+
         await SaveChangesTranslatingConcurrencyAsync(cancellationToken);
 
         return new ScanTicketResult(ticket.Id, booking.Id, ticket.Status.ToString());
@@ -294,8 +352,18 @@ public sealed class BookingFacade(
     public async Task<IReadOnlyList<BookingSummaryDto>> GetMineAsync(Guid callerUserId, int page, int pageSize, CancellationToken cancellationToken)
     {
         var bookings = await bookingRepository.GetByUserIdAsync(callerUserId, page, pageSize, cancellationToken);
+
+        // Defect fix (docs/full-functional-test.md minor issue #4): resolve each distinct event's title
+        // once per page, not once per booking, to avoid an N+1 burst of internal REST calls.
+        var titlesByEventId = new Dictionary<Guid, string?>();
+        foreach (var eventId in bookings.Select(b => b.EventId).Distinct())
+        {
+            var @event = await catalogEventClient.GetEventAsync(eventId, cancellationToken);
+            titlesByEventId[eventId] = @event?.Title;
+        }
+
         return bookings
-            .Select(b => new BookingSummaryDto(b.Id, b.EventId, b.Status.ToString(), b.Total?.Amount, b.Total?.Currency, b.ExpiresAt))
+            .Select(b => new BookingSummaryDto(b.Id, b.EventId, titlesByEventId.GetValueOrDefault(b.EventId), b.Status.ToString(), b.Total?.Amount, b.Total?.Currency, b.ExpiresAt))
             .ToList();
     }
 

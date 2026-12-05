@@ -2,9 +2,9 @@ namespace EventBooking.NotificationReporting.Domain.Reporting;
 
 /// <summary>
 /// Tickets-sold count per (event, ticket type), maintained incrementally by the Observer's reporting
-/// subscriber from consumed <c>TicketIssued</c> messages. Revenue amounts are deliberately not tracked
-/// here: <c>TicketIssuedPayload</c> carries no price, and 10-notification-reporting-service.md itself
-/// flags "the definition of revenue is an open decision" — a documented gap, not a silent omission.
+/// subscriber from consumed <c>TicketIssued</c> (increment) and <c>BookingCancelled</c>/<c>RefundCompleted</c>
+/// (decrement) messages. Ticket-type name and unit price are resolved from Catalog at report-build time
+/// (see <c>GetSalesReportHandler</c>) rather than stored here, since they belong to Catalog, not Booking.
 /// </summary>
 public sealed class SalesProjection
 {
@@ -25,6 +25,15 @@ public sealed class SalesProjection
     public void ApplyTicketIssued(DateTimeOffset now)
     {
         TicketsSold++;
+        LastUpdatedAt = now;
+    }
+
+    /// <summary>A cancelled/refunded booking's tickets are no longer "sold" (docs/full-functional-test.md
+    /// minor issue #1: a refunded ticket was still counted as sold). Clamped at zero: duplicate delivery
+    /// of the same message must be harmless, not drive the count negative.</summary>
+    public void ApplyRefundOrCancellation(int quantity, DateTimeOffset now)
+    {
+        TicketsSold = Math.Max(0, TicketsSold - quantity);
         LastUpdatedAt = now;
     }
 }

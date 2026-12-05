@@ -105,6 +105,7 @@ export interface PayResponse {
 export interface BookingSummary {
   bookingId: string;
   eventId: string;
+  eventTitle: string | null;
   status: BookingStatus;
   total: number | null;
   currency: string | null;

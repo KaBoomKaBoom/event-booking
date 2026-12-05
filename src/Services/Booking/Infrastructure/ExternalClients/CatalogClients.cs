@@ -27,6 +27,7 @@ public sealed class CatalogEventClient(HttpClient httpClient) : ICatalogEventCli
 
         return new CatalogEventDto(
             body.EventId,
+            body.Title,
             body.Status == "Published",
             body.StartsAt,
             body.TicketTypes.Select(t => new CatalogTicketTypeDto(t.TicketTypeId, t.Name, t.Price, t.Currency, t.Quantity)).ToList());

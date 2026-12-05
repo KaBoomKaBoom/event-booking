@@ -39,7 +39,8 @@ public sealed class AvailabilityHandler : ReservationValidationHandler
             var available = context.AvailableQuantityByTicketType.GetValueOrDefault(ticketTypeId, 0);
             if (available < requested)
             {
-                return new ReservationValidationFailure("insufficient_availability", $"Only {available} unit(s) remain for ticket type '{ticketTypeId}'.");
+                var name = context.TicketTypeNamesById.GetValueOrDefault(ticketTypeId, ticketTypeId.ToString());
+                return new ReservationValidationFailure("insufficient_availability", $"Only {available} unit(s) remain for ticket type '{name}'.");
             }
         }
 
@@ -62,14 +63,27 @@ public sealed class PerUserLimitHandler : ReservationValidationHandler
 }
 
 /// <summary>
-/// Shape-only check: Booking does not own promo codes, so it cannot confirm validity here. Authoritative
-/// validity is enforced by Payment during the quote step (09-payment-service.md); this handler only
-/// rejects an obviously malformed code early, before any REST call is made.
+/// Shape check plus a validity check confirmed with Payment up front (docs/full-functional-test.md
+/// #3 fix): Booking still does not own promo codes, but the Application layer now asks Payment to
+/// validate the code against this event before a Reserved booking is ever created, so a nonexistent
+/// or exhausted code is rejected here instead of producing a booking that can never be paid.
 /// </summary>
 public sealed class PromoCodeHandler : ReservationValidationHandler
 {
-    protected override ReservationValidationFailure? Check(ReservationContext context) =>
-        context.PromoCode is not null && (context.PromoCode.Length == 0 || context.PromoCode.Length > 64)
-            ? new ReservationValidationFailure("promo_code_malformed", "Promo code has an invalid length.")
-            : null;
+    protected override ReservationValidationFailure? Check(ReservationContext context)
+    {
+        if (context.PromoCode is null)
+        {
+            return null;
+        }
+
+        if (context.PromoCode.Length == 0 || context.PromoCode.Length > 64)
+        {
+            return new ReservationValidationFailure("promo_code_malformed", "Promo code has an invalid length.");
+        }
+
+        return context.PromoCodeIsValid
+            ? null
+            : new ReservationValidationFailure("promo_code_invalid", "Promo code is invalid, expired, or not applicable to this event.");
+    }
 }

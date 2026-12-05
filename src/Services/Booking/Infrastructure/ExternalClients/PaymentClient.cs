@@ -18,6 +18,9 @@ public sealed class PaymentClient(HttpClient httpClient) : IPaymentClient
     private sealed record RefundRequest(string Policy, string IdempotencyKey);
     private sealed record RefundResponse(Guid RefundId, bool Success, decimal Amount, string Currency, string? FailureReasonCode);
 
+    private sealed record ValidatePromoCodeRequest(string Code, Guid EventId);
+    private sealed record ValidatePromoCodeResponse(bool Valid);
+
     public async Task<PaymentQuoteResult> QuoteAsync(PaymentQuoteRequest request, CancellationToken cancellationToken)
     {
         var body = new QuoteRequest(
@@ -64,5 +67,15 @@ public sealed class PaymentClient(HttpClient httpClient) : IPaymentClient
             ?? throw new InvalidOperationException("Payment refund response was empty.");
 
         return new PaymentRefundResult(result.RefundId, result.Success, result.Amount, result.Currency);
+    }
+
+    public async Task<bool> ValidatePromoCodeAsync(string code, Guid eventId, CancellationToken cancellationToken)
+    {
+        using var response = await httpClient.PostAsJsonAsync("/api/internal/payments/promo-codes/validate", new ValidatePromoCodeRequest(code, eventId), cancellationToken);
+        response.EnsureSuccessStatusCode();
+        var result = await response.Content.ReadFromJsonAsync<ValidatePromoCodeResponse>(cancellationToken)
+            ?? throw new InvalidOperationException("Promo code validation response was empty.");
+
+        return result.Valid;
     }
 }

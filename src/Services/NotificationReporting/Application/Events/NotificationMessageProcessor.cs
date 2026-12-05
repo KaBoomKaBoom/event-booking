@@ -39,6 +39,9 @@ public sealed class NotificationMessageProcessor(IProcessedMessageStore processe
             case RefundCompletedPayload p:
                 await publisher.PublishRefundCompletedAsync(p, messageId, correlationId, cancellationToken);
                 break;
+            case TicketScannedPayload p:
+                await publisher.PublishTicketScannedAsync(p, messageId, correlationId, cancellationToken);
+                break;
             default:
                 throw new InvalidOperationException($"Unrecognized notification payload type '{payload.GetType().Name}'.");
         }

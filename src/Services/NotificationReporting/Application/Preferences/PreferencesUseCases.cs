@@ -45,6 +45,12 @@ public sealed class UpdatePreferencesHandler(INotificationPreferencesRepository 
             await repository.AddAsync(preferences, cancellationToken);
         }
 
+        var resultingPhoneNumber = command.PhoneNumber ?? preferences.PhoneNumber;
+        if (command.SmsEnabled && string.IsNullOrWhiteSpace(resultingPhoneNumber))
+        {
+            throw new ValidationFailedException("A phone number is required to enable SMS notifications.");
+        }
+
         preferences.UpdateChannelPreferences(command.SmsEnabled, command.PushEnabled);
         if (command.PhoneNumber is not null)
         {

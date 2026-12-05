@@ -14,6 +14,8 @@ public sealed record ReservationContext(
     int MaxTicketsPerUser,
     IReadOnlyDictionary<Guid, int> AvailableQuantityByTicketType,
     IReadOnlyDictionary<Guid, int> RequestedQuantityByTicketType,
-    string? PromoCode);
+    string? PromoCode,
+    bool PromoCodeIsValid,
+    IReadOnlyDictionary<Guid, string> TicketTypeNamesById);
 
 public sealed record ReservationValidationFailure(string Code, string Message);

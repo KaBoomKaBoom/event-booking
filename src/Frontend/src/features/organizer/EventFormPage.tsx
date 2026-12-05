@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { apiClient, ApiError } from "../../api/client";
 import type { CreateEventRequest, EventDetail, EventIdResponse, TicketTypeRequest } from "../../api/types";
 import { ErrorState, Loading } from "../../components/RequestState";
+import { useSession } from "../../state/session";
 
 const emptyTicketType: TicketTypeRequest = {
   name: "",
@@ -20,9 +21,11 @@ export function EventFormPage() {
   const { eventId } = useParams<{ eventId: string }>();
   const isEdit = Boolean(eventId);
   const navigate = useNavigate();
+  const { userId } = useSession();
 
   const [loading, setLoading] = useState(isEdit);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [forbidden, setForbidden] = useState(false);
   const [existingTicketTypes, setExistingTicketTypes] = useState<EventDetail["ticketTypes"]>([]);
 
   const [title, setTitle] = useState("");
@@ -45,6 +48,13 @@ export function EventFormPage() {
     apiClient
       .get<EventDetail>(`/events/${eventId}`)
       .then((event) => {
+        // docs/full-functional-test.md minor issue #5: check ownership before rendering an editable
+        // form - the server still re-checks on submit, but a non-owner should see a forbidden state
+        // immediately instead of a usable-looking form that only fails at the end.
+        if (event.ownerId !== userId) {
+          setForbidden(true);
+          return;
+        }
         setTitle(event.title);
         setDescription(event.description);
         setVenue(event.venue);
@@ -106,6 +116,7 @@ export function EventFormPage() {
 
   if (loading) return <Loading label="Loading event…" />;
   if (loadError) return <ErrorState message={loadError} />;
+  if (forbidden) return <ErrorState message="You do not own this event." />;
 
   return (
     <section aria-labelledby="event-form-heading">

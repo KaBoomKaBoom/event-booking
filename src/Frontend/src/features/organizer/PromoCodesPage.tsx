@@ -3,12 +3,17 @@ import { useParams } from "react-router-dom";
 import { apiClient, ApiError } from "../../api/client";
 import type { CreatePromoCodeRequest, EventDetail, PromoCodeResponse, PromoDiscountType } from "../../api/types";
 import { EmptyState, ErrorState, Loading } from "../../components/RequestState";
+import { useSession } from "../../state/session";
 
 // FR-14: organizer promo-code authoring, scoped to one event (POST/GET /api/promo-codes already
-// recheck ownership server-side against Catalog - CLAUDE.md "service-level authorization").
+// recheck ownership server-side against Catalog - CLAUDE.md "service-level authorization"). The
+// frontend also checks ownership before rendering the form (docs/full-functional-test.md minor issue
+// #5), instead of letting a non-owner fill out a usable-looking form that only fails on submit.
 export function PromoCodesPage() {
   const { eventId } = useParams<{ eventId: string }>();
+  const { userId } = useSession();
   const [event, setEvent] = useState<EventDetail | null>(null);
+  const [forbidden, setForbidden] = useState(false);
   const [state, setState] = useState<
     { status: "loading" } | { status: "error"; message: string } | { status: "ready"; codes: PromoCodeResponse[] }
   >({ status: "loading" });
@@ -45,11 +50,15 @@ export function PromoCodesPage() {
     apiClient
       .getRetryable<EventDetail>(`/events/${eventId}`)
       .then((detail) => {
+        if (detail.ownerId !== userId) {
+          setForbidden(true);
+          return;
+        }
         setEvent(detail);
         if (detail.ticketTypes[0]) setFixedAmountCurrency(detail.ticketTypes[0].currency);
       })
       .catch(() => setEvent(null));
-  }, [eventId]);
+  }, [eventId, userId]);
 
   async function handleCreate() {
     if (!eventId) return;
@@ -76,6 +85,8 @@ export function PromoCodesPage() {
       setCreating(false);
     }
   }
+
+  if (forbidden) return <ErrorState message="You do not own this event." />;
 
   return (
     <section aria-labelledby="promo-codes-heading">

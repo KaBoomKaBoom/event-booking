@@ -42,6 +42,13 @@ public sealed class EfBookingRepository(BookingDbContext dbContext) : IBookingRe
             .Take(batchSize)
             .ToListAsync(cancellationToken);
 
+    public async Task<IReadOnlyList<BookingOrder>> GetActiveByEventIdAsync(Guid eventId, CancellationToken cancellationToken = default) =>
+        await dbContext.Bookings
+            .Include(b => b.Items)
+            .Include(b => b.Tickets)
+            .Where(b => b.EventId == eventId && (b.Status == BookingStatus.Reserved || b.Status == BookingStatus.Issued))
+            .ToListAsync(cancellationToken);
+
     public async Task AddAsync(BookingOrder booking, CancellationToken cancellationToken = default) =>
         await dbContext.Bookings.AddAsync(booking, cancellationToken);
 }

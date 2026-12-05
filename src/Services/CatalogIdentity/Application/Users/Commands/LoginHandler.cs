@@ -27,7 +27,7 @@ public sealed class LoginHandler(
 
         if (user.IsLockedOut(now))
         {
-            throw new AccountLockedOutException(user.LockoutUntil!.Value);
+            throw new AccountLockedOutException(user.LockoutUntil!.Value, now);
         }
 
         if (!user.IsActive())

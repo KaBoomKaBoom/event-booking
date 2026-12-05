@@ -44,7 +44,7 @@ export function BookingsPage() {
         <ul className="booking-list">
           {state.bookings.map((booking) => (
             <li key={booking.bookingId} className="data-row">
-              <Link to={`/bookings/${booking.bookingId}`}>Booking {booking.bookingId.slice(0, 8)}</Link>
+              <Link to={`/bookings/${booking.bookingId}`}>{booking.eventTitle ?? `Booking ${booking.bookingId.slice(0, 8)}`}</Link>
               <span className="figure">
                 <StatusBadge status={booking.status} />
                 {booking.total !== null ? ` ${booking.total.toFixed(2)} ${booking.currency}` : ""}

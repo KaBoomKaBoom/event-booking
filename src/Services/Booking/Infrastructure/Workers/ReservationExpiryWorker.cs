@@ -70,7 +70,9 @@ public sealed class ReservationExpiryWorker(IServiceScopeFactory scopeFactory, I
             outboxWriter.Enqueue(
                 NotificationMessageTypes.BookingCancelled,
                 1,
-                new BookingCancelledPayload(booking.Id, booking.EventId, "reservation_expired", RefundRequired: false),
+                new BookingCancelledPayload(
+                    booking.Id, booking.EventId, "reservation_expired", RefundRequired: false,
+                    booking.Items.Select(i => new TicketLineItem(i.TicketTypeId, i.Quantity)).ToList()),
                 correlationId: Guid.NewGuid(),
                 idempotencyKey: $"booking-expired:{booking.Id}");
         }

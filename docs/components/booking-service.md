@@ -53,8 +53,8 @@ All routes below sit behind the Gateway at `/api/bookings/*` and `/api/tickets/*
 
 | Method/path | Auth | Request | Success | Error cases |
 |---|---|---|---|---|
-| `POST /api/bookings` | Any authenticated user | `{ eventId, items: [{ ticketTypeId, quantity }], promoCode? }` | `200 { bookingId, status, expiresAt }` | `400` malformed promo code / event not published / unknown ticket type for event; `404` event or user not found; `409` insufficient availability or per-user limit exceeded (CLAUDE.md "validation errors are 400; insufficient inventory... are 409") |
-| `POST /api/bookings/{id}/pay` | Owner only | `{ providerFamily, providerToken, idempotencyKey }` | `200 { bookingId, status, failureReasonCode? }` (`failureReasonCode` present and status `Cancelled` on a declined charge) | `403` not the owner; `404` booking not found; `409` booking not `Reserved` or the hold already expired; `503` Payment unavailable (quote/charge REST failure) |
+| `POST /api/bookings` | Any authenticated user | `{ eventId, items: [{ ticketTypeId, quantity }], promoCode? }` | `200 { bookingId, status, expiresAt }` | `400` malformed/invalid/exhausted promo code (checked synchronously against Payment before the booking is created — fixed 2026-12-05, see Runtime status log) / event not published / unknown ticket type for event; `404` event or user not found; `409` insufficient availability or per-user limit exceeded (CLAUDE.md "validation errors are 400; insufficient inventory... are 409") |
+| `POST /api/bookings/{id}/pay` | Owner only | `{ providerFamily, providerToken, idempotencyKey }` | `200 { bookingId, status, failureReasonCode? }` (`failureReasonCode` present and status `Cancelled` on a declined charge) | `403` not the owner; `404` booking not found; `409` booking not `Reserved`, the hold already expired, **or the event was cancelled after reservation** (fixed 2026-12-05 — the booking is released and the payment attempt rejected instead of being allowed to reach `Issued`); `400` a genuine Payment validation failure (e.g. a promo code that became invalid between reservation and payment); `503` Payment unavailable (quote/charge REST failure) |
 | `GET /api/bookings/mine` | Any authenticated user | query `page`, `pageSize` | `200 [{ bookingId, eventId, status, total?, currency?, expiresAt }]` | — |
 | `GET /api/bookings/{id}` | Owner or Administrator | — | `200` full detail incl. tickets | `403` not owner/admin; `404` not found |
 | `POST /api/bookings/{id}/cancel` | Owner or Administrator | `{ reason }` | `200 { bookingId, status }` | `403` not owner/admin; `404` not found; `409` booking not `Reserved`/`Issued` |
@@ -63,8 +63,15 @@ All routes below sit behind the Gateway at `/api/bookings/*` and `/api/tickets/*
 | `GET /ready` | none | — | readiness: `postgres` (`BookingDbContext.Database.CanConnectAsync`), `rabbitmq` (short-lived connection open/close). `200` only if both succeed; `503` otherwise. | — |
 
 | `GET /api/internal/bookings/{id}` | protected by `ServiceCredentials:Inbound` | — | `200 { bookingId, userId, eventId, status }` | `404` not found |
+| `POST /api/internal/events/{eventId}/cancel-bookings` | protected by `ServiceCredentials:Inbound` | `{ reason }` | `204` | — (naturally idempotent: only acts on bookings still `Reserved`/`Issued`, so a retried call is a no-op) |
 
-`GET /api/internal/bookings/{id}` was added so Notification & Reporting can resolve a booking's owning user — the Booking-originated notification payloads (`TicketIssued`/`BookingCancelled`/`PaymentFailed`/`RefundCompleted`) carry a `BookingId` but no `UserId` or recipient contact, so the consumer needs this lookup before it can call Catalog's `GET /api/internal/users/{id}` for the email address. This is Booking's only internal-REST *callee* surface; it otherwise only calls out to Catalog and Payment.
+`GET /api/internal/bookings/{id}` was added so Notification & Reporting can resolve a booking's owning user — the Booking-originated notification payloads (`TicketIssued`/`BookingCancelled`/`PaymentFailed`/`RefundCompleted`) carry a `BookingId` but no `UserId` or recipient contact, so the consumer needs this lookup before it can call Catalog's `GET /api/internal/users/{id}` for the email address.
+
+`POST /api/internal/events/{eventId}/cancel-bookings` (added 2026-12-05, docs/full-functional-test.md defect #2 fix) is called by Notification & Reporting's `EventCancelled` consumer — Catalog itself never calls Booking directly, and this is the one channel N&R already has into Booking. It cancels every still-active (`Reserved`/`Issued`) booking for the event via `BookingFacade.CancelAllForEventAsync`, which reuses the same release/refund/notify logic as a self-service cancellation (`BookingFacade.CancelAndRefundAsync`, extracted from `CancelAsync`) with a fixed `"Full"` refund policy (organizer-cancelled, not the customer's choice) instead of the time-based policy a self-service cancellation uses. `BookingOrder.Cancel()` already cascades to `Ticket.Cancel()`, which is what makes a separate scan-time event-status check unnecessary — `Ticket.Scan` already rejects anything that isn't `Issued`. These two internal endpoints are Booking's only internal-REST *callee* surface; it otherwise only calls out to Catalog and Payment.
+
+`POST /api/internal/payments/promo-codes/validate` is a new Payment-side internal endpoint `PaymentClient.ValidatePromoCodeAsync` calls from `BookingFacade.TryReserveAsync` (see `docs/components/payment-service.md`), reusing the lookup+validity check Payment's own quote step already applies.
+
+Booking also now publishes a `TicketScanned` notification message on a successful scan (`BookingFacade.ScanTicketAsync`) — see `docs/implementation/04-shared-contracts-and-messaging.md`.
 
 ## Important services and collaborators
 
@@ -85,7 +92,7 @@ All routes below sit behind the Gateway at `/api/bookings/*` and `/api/tickets/*
 | `Reservation:DefaultHoldMinutes` | Reservation hold TTL | 10 |
 | `Reservation:MaxTicketsPerUserPerEvent` | Per-user per-event ticket cap | 6 |
 | `RabbitMq:HostName`/`UserName`/`Password`/`QueueName` | Notification outbox publisher | injected by Compose; queue `platform.notifications.v1` |
-| `ServiceCredentials:Inbound` | Shared secret Booking would require from callers (unused — no internal endpoints exposed yet) | injected by Compose |
+| `ServiceCredentials:Inbound` | Shared secret Booking requires from internal callers (Notification & Reporting, calling `GET /api/internal/bookings/{id}` and `POST /api/internal/events/{eventId}/cancel-bookings`) | injected by Compose |
 | `ServiceCredentials:CatalogBaseUrl`/`PaymentBaseUrl` | Internal REST destinations | `http://catalog-identity-api:8080` / `http://payment-api:8080` (Compose) |
 
 ## Requirement coverage
@@ -116,10 +123,28 @@ Implements, in this slice: FR-level reservation/saga behavior described in 08-bo
   was deliberately deferred — flagged for a future slice, not done here.
 - ~~A reservation's `promoCode` was validated at reservation time, then discarded~~ — fixed 2026-12-03: `ConfirmPaymentAsync` hardcoded `promoCode: null` when building the Payment quote request, so a code the Chain of Responsibility's `PromoCodeHandler` had just validated at reservation time never actually affected the charged price. `BookingOrder` now persists `PromoCode` (set once at `CreateReserved`) and `ConfirmPaymentAsync` reads it back. Found while live-verifying Payment's new promo-codes API (`docs/components/payment-service.md`) — see that doc's 2026-12-03 entry for the end-to-end measured result.
 - **`NumberedSeats` admission mode is rejected at event creation** (Catalog's `CreateEventHandler`, 2026-12-03) rather than implemented — Booking still only has general-admission `InventoryBucket` quantities; numbered-seat inventory remains deferred per the roadmap. See `docs/components/catalog-identity-service.md`'s matching entry.
+- ~~A reservation on a cancelled event could still be paid to `Issued`~~ — fixed 2026-12-05 (docs/full-functional-test.md defect #1): `TryConfirmPaymentAsync` now re-checks the event's Published status with Catalog before ever calling Payment; a cancelled/missing event releases the booking (`ReleaseInventoryCommand`, reason `event_cancelled`) and rejects with `409` instead of reaching `Issued`.
+- ~~Cancelling an event left its already-issued tickets valid, with no refund~~ — fixed 2026-12-05 (defect #2): see the new `POST /api/internal/events/{eventId}/cancel-bookings` entry above.
+- ~~A nonexistent/exhausted promo code was accepted at reservation, producing a booking that could never be paid~~ — fixed 2026-12-05 (defect #3): `TryReserveAsync` now validates the code against Payment up front; `QuoteCommand` also no longer mislabels a genuine Payment `400` as a `503` dependency outage.
+- ~~`AvailabilityHandler`'s capacity error named the ticket type by its raw GUID~~ — fixed 2026-12-05 (minor issue #6): `ReservationContext.TicketTypeNamesById` is now populated from the same Catalog ticket-type data already fetched at reservation time.
+- ~~`GET /api/bookings/mine` showed only the booking ID, no event name~~ — fixed 2026-12-05 (minor issue #4): `BookingSummaryDto.EventTitle` resolves each distinct event's title once per page via `ICatalogEventClient` (now also exposes `Title`).
 - Automated test coverage is out of scope per project-phase decision; no test project exists.
 
 ## Runtime status and update log
 
+- 2026-12-05 — Fixed four defects and two minor issues found by a full manual functional-test pass
+  (`docs/full-functional-test.md`), covered above under Known gaps and the endpoint table: payment on a
+  cancelled event's reservation (#1), event-cancellation not cascading into Booking (#2, new internal
+  endpoint + a Booking-side cascade reused from `CancelAsync`), a bad promo code producing a
+  permanently-unpayable booking (#3, validated against Payment at reservation time), and the ticket-type
+  GUID in capacity errors / missing event title in `GET /api/bookings/mine` (minor issues #6/#4). Also
+  added the `TicketScanned` notification message (see `docs/implementation/04-shared-contracts-and-messaging.md`)
+  so Notification & Reporting can finally count scans. Live-verified against the running Compose stack:
+  cancelling an event with a Reserved booking against it now 409s on payment attempt; cancelling an
+  event with an Issued/paid booking refunds it (`Issued` -> `Refunded`, ticket `Issued` -> `Cancelled`)
+  and a subsequent scan of that ticket is rejected (`409`); reserving with a nonexistent promo code now
+  400s immediately instead of creating a stuck `Reserved` booking; scanning a ticket now increments the
+  attendance report's `TicketsScanned`.
 - 2026-12-03 — Browser-verification follow-up: fixed the hardcoded-EUR currency bug in
   `QuoteCommand`/`BookingFacade` (see Known gaps above). Live-verified: created a GBP-priced event,
   reserved and paid for a ticket, and confirmed `GET /api/bookings/{id}` now returns `"currency":"GBP"`

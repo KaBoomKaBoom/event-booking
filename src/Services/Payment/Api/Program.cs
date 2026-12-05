@@ -53,6 +53,7 @@ builder.Services.AddSingleton<IPaymentProviderFactory, BankTransferPaymentProvid
 builder.Services.AddSingleton<IPaymentProviderFactoryResolver, PaymentProviderFactoryResolver>();
 
 builder.Services.AddScoped<GetQuoteHandler>();
+builder.Services.AddScoped<ValidatePromoCodeHandler>();
 builder.Services.AddScoped<CreatePaymentHandler>();
 builder.Services.AddScoped<RefundPaymentHandler>();
 builder.Services.AddScoped<CreatePromoCodeHandler>();

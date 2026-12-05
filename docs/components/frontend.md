@@ -52,7 +52,7 @@ Defined in `src/api/types.ts`, matching the real Catalog/Booking/Payment respons
 | `EventSummaryResponse`/`EventDetailResponse` | id/title/category/city/startsAt/endsAt (+description/venue/`ticketTypes: TicketTypeResponse[]`) | `TicketTypeResponse` has flat `price: number` + `currency: string`, not a nested `Money`. |
 | `ReserveItem`/`ReserveResponse` | `{ticketTypeId,quantity}` / `{bookingId,status,expiresAt}` | `expiresAt` is the sole source of truth for `ReservationCountdown`. |
 | `PayResponse` | `{bookingId,status,failureReasonCode}` | `failureReasonCode` is `null` on success. |
-| `BookingSummary` | `{bookingId,eventId,status,total: number\|null,currency: string\|null,expiresAt}` | A plain array from `GET /bookings/mine`, not paginated. |
+| `BookingSummary` | `{bookingId,eventId,eventTitle: string\|null,status,total: number\|null,currency: string\|null,expiresAt}` | A plain array from `GET /bookings/mine`, not paginated. `eventTitle` added 2026-12-05. |
 | `TicketSummary` | `{ticketId,ticketTypeId,qrCode,status}` | Part of `BookingDetail.tickets`. |
 | `BookingDetail` | `{bookingId,eventId,status,paymentStatus,total,currency,expiresAt,tickets}` | `total`/`currency`/`tickets` are `null`/empty until paid/issued. |
 | `PaymentMethod` | `{family,displayName}` | From `GET /payment-methods`; values: Card, PayPal, BankTransfer. |
@@ -117,6 +117,13 @@ Not implemented (explicit scope decision, not a gap): the admin dashboard (Slice
 
 ## Runtime status and update log
 
+- 2026-12-05 — Frontend-side fixes from `docs/full-functional-test.md`'s manual pass: `PreferencesPage`
+  now blocks "Save" client-side when SMS is enabled with no phone number, matching the backend's new
+  `400` (minor issue #2); `BookingsPage` shows each booking's event title (`BookingSummary.eventTitle`,
+  resolved server-side) instead of a truncated booking ID (minor issue #4); `EventFormPage` and
+  `PromoCodesPage` now compare the fetched event's `ownerId` against the signed-in user before rendering
+  the form, showing a forbidden state immediately for another organizer's event instead of a
+  usable-looking form that only failed on submit (minor issue #5).
 - 2026-12-03 — Implemented FR-10 (festivals), previously entirely unimplemented in the UI despite a
   working create-only backend. Added `FestivalsListPage`/`FestivalDetailPage` (public) and
   `OrganizerFestivalsPage` (Organizer-only, create + add-event), backed by three new Catalog & Identity

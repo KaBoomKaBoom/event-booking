@@ -21,4 +21,8 @@ public interface IPaymentClient
     Task<PaymentChargeResult> ChargeAsync(PaymentChargeRequest request, CancellationToken cancellationToken);
 
     Task<PaymentRefundResult> RefundAsync(Guid paymentId, string policy, string idempotencyKey, CancellationToken cancellationToken);
+
+    /// <summary>Checked at reservation time (docs/full-functional-test.md #3 fix) so a nonexistent or
+    /// exhausted promo code is rejected before a Reserved booking is created, instead of only at quote time.</summary>
+    Task<bool> ValidatePromoCodeAsync(string code, Guid eventId, CancellationToken cancellationToken);
 }

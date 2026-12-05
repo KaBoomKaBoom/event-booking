@@ -19,6 +19,10 @@ public sealed record RefundRequest(string Policy, string IdempotencyKey);
 
 public sealed record RefundResponse(Guid RefundId, bool Success, decimal Amount, string Currency, string? FailureReasonCode);
 
+public sealed record ValidatePromoCodeRequest(string Code, Guid EventId);
+
+public sealed record ValidatePromoCodeResponse(bool Valid);
+
 public sealed record PaymentMethodResponse(string Family, string DisplayName);
 
 public sealed record CreatePromoCodeRequest(

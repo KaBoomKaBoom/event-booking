@@ -32,11 +32,14 @@ Notification messages use a small versioned envelope. They are not a general int
 | `UserRegistered` | Catalog | Notification | userId, email, displayName, preferences |
 | `EventCancelled` | Catalog | Notification | eventId, title, reason, cancelledAt |
 | `TicketIssued` | Booking | Notification | bookingId, eventId, ticketId, qrCode, ticketTypeId |
-| `BookingCancelled` | Booking | Notification | bookingId, eventId, reason, refundRequired |
+| `BookingCancelled` | Booking | Notification | bookingId, eventId, reason, refundRequired, items (ticketTypeId, quantity)[] |
 | `PaymentFailed` | Booking | Notification | bookingId, paymentId, reasonCode, failedAt |
 | `RefundCompleted` | Booking | Notification | bookingId, paymentId, amount, currency, completedAt |
+| `TicketScanned` | Booking | Notification | bookingId, eventId, ticketId, ticketTypeId, scannedAt |
 
 Payment success, payment failure, ticket issuance, cancellation and refund are resolved by REST responses in the Booking saga. Only the resulting notification messages cross the RabbitMQ boundary. Payloads contain IDs and display data needed by Notification, not shared entities.
+
+**Approved addition (2026-12-05, docs/full-functional-test.md defects #1 and #4):** `BookingCancelled.items` and the `TicketScanned` message type were added to close two gaps found by manual functional testing — a cancelled/refunded booking's tickets were still counted as "sold" in the sales report (no per-ticket-type line to decrement against), and the attendance report never counted a scan at all (no message carried scan data). Both are additive: `items` is a new field on an existing message type, and `TicketScanned` follows the exact same envelope/outbox/dedup pattern as the other four Booking-originated messages. Notification & Reporting's `ReportingSubscriber` consumes both; see `docs/components/notification-reporting-service.md` and `docs/components/booking-service.md` for the consuming/producing behavior.
 
 ## RabbitMQ notification topology
 

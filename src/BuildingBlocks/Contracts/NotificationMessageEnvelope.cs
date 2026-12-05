@@ -27,6 +27,7 @@ public static class NotificationMessageTypes
     public const string BookingCancelled = "BookingCancelled";
     public const string PaymentFailed = "PaymentFailed";
     public const string RefundCompleted = "RefundCompleted";
+    public const string TicketScanned = "TicketScanned";
 }
 
 /// <summary>Producer identifiers used in <see cref="NotificationMessageEnvelope{T}.Producer"/>.</summary>

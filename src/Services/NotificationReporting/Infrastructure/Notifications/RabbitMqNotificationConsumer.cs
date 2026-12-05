@@ -98,6 +98,7 @@ public sealed class RabbitMqNotificationConsumer(
             NotificationMessageTypes.BookingCancelled => envelope.Payload.Deserialize<BookingCancelledPayload>(JsonOptions)!,
             NotificationMessageTypes.PaymentFailed => envelope.Payload.Deserialize<PaymentFailedPayload>(JsonOptions)!,
             NotificationMessageTypes.RefundCompleted => envelope.Payload.Deserialize<RefundCompletedPayload>(JsonOptions)!,
+            NotificationMessageTypes.TicketScanned => envelope.Payload.Deserialize<TicketScannedPayload>(JsonOptions)!,
             _ => throw new InvalidOperationException($"Unrecognized notification message type '{envelope.MessageType}'."),
         };
 

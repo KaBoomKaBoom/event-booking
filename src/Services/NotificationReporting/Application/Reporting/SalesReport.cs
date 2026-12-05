@@ -20,13 +20,21 @@ public sealed class GetSalesReportHandler(
         }
 
         var projections = await salesRepository.ListByEventAsync(query.EventId, cancellationToken);
-        var columns = new[] { "TicketTypeId", "TicketsSold", "LastUpdatedAt" };
+        var ticketTypesById = @event.TicketTypes.ToDictionary(t => t.TicketTypeId);
+
+        var columns = new[] { "TicketType", "TicketsSold", "Revenue", "LastUpdatedAt" };
         var rows = projections
-            .Select(p => (IReadOnlyDictionary<string, string>)new Dictionary<string, string>
+            .Select(p =>
             {
-                ["TicketTypeId"] = p.TicketTypeId.ToString(),
-                ["TicketsSold"] = p.TicketsSold.ToString(),
-                ["LastUpdatedAt"] = p.LastUpdatedAt.ToString("O"),
+                var ticketType = ticketTypesById.GetValueOrDefault(p.TicketTypeId);
+                var revenue = ticketType is null ? 0m : ticketType.Price * p.TicketsSold;
+                return (IReadOnlyDictionary<string, string>)new Dictionary<string, string>
+                {
+                    ["TicketType"] = ticketType?.Name ?? p.TicketTypeId.ToString(),
+                    ["TicketsSold"] = p.TicketsSold.ToString(),
+                    ["Revenue"] = ticketType is null ? "n/a" : $"{revenue:F2} {ticketType.Currency}",
+                    ["LastUpdatedAt"] = p.LastUpdatedAt.ToString("O"),
+                };
             })
             .ToList();
 

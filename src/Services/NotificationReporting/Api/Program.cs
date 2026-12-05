@@ -50,6 +50,7 @@ builder.Services.AddInternalRestClient<IBookingLookupClient, BookingLookupClient
 builder.Services.AddScoped<INotificationEventSubscriber, NotificationSendingSubscriber>();
 builder.Services.AddScoped<INotificationEventSubscriber, ReportingSubscriber>();
 builder.Services.AddScoped<INotificationEventSubscriber, AuditSubscriber>();
+builder.Services.AddScoped<INotificationEventSubscriber, BookingCascadeSubscriber>();
 builder.Services.AddScoped<NotificationEventPublisher>();
 builder.Services.AddScoped<NotificationMessageProcessor>();
 

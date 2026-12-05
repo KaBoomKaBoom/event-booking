@@ -29,6 +29,9 @@ public sealed class NotificationEventPublisher(IEnumerable<INotificationEventSub
     public Task PublishRefundCompletedAsync(RefundCompletedPayload payload, Guid messageId, Guid correlationId, CancellationToken cancellationToken) =>
         DispatchAsync(messageId, (s, ct) => s.HandleRefundCompletedAsync(payload, messageId, correlationId, ct), cancellationToken);
 
+    public Task PublishTicketScannedAsync(TicketScannedPayload payload, Guid messageId, Guid correlationId, CancellationToken cancellationToken) =>
+        DispatchAsync(messageId, (s, ct) => s.HandleTicketScannedAsync(payload, messageId, correlationId, ct), cancellationToken);
+
     private async Task DispatchAsync(Guid messageId, Func<INotificationEventSubscriber, CancellationToken, Task> invoke, CancellationToken cancellationToken)
     {
         foreach (var subscriber in subscribers)

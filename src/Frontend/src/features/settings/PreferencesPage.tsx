@@ -40,6 +40,10 @@ export function PreferencesPage() {
   async function handleSave() {
     setSaveError(null);
     setSaved(false);
+    if (smsEnabled && phoneNumber.trim().length === 0) {
+      setSaveError("A phone number is required to enable SMS notifications.");
+      return;
+    }
     setSaving(true);
     try {
       const body: UpdatePreferencesRequest = { smsEnabled, pushEnabled, phoneNumber: phoneNumber.trim() || undefined };

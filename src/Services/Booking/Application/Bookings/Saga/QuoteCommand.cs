@@ -1,3 +1,4 @@
+using System.Net;
 using EventBooking.Booking.Application.Abstractions;
 using EventBooking.Booking.Application.Common;
 using EventBooking.Booking.Domain.Bookings;
@@ -33,6 +34,14 @@ public sealed class QuoteCommand(
             Result = await paymentClient.QuoteAsync(
                 new PaymentQuoteRequest(booking.Id, booking.UserId, booking.EventId, currency, lines, promoCode, isEarlyBird),
                 cancellationToken);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is >= HttpStatusCode.BadRequest and < HttpStatusCode.InternalServerError)
+        {
+            // Defect fix (docs/full-functional-test.md #3): a 4xx from Payment (e.g. a promo code that
+            // became invalid between reservation and payment) is a permanent validation failure, not a
+            // transient dependency outage - do not mask it as DependencyUnavailableException, which
+            // would make the booking look merely "unavailable" instead of genuinely unpayable.
+            throw new ValidationFailedException($"Payment rejected this quote request: {ex.Message}");
         }
         catch (Exception ex)
         {
